@@ -7,14 +7,16 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi, describe, test, expect, beforeEach } from 'vitest';
 import React from 'react';
-import Navbar from '../../components/Navbar';
+import Navbar from '../components/Navbar';
 
 // Mock AuthContext
-const mockLogout = vi.fn();
-const mockUseAuth = vi.fn();
+const mockState = vi.hoisted(() => ({
+    logout: vi.fn(),
+    auth: { currentUser: null, logout: vi.fn() }
+}));
 
-vi.mock('../../context/AuthContext', () => ({
-    useAuth: () => mockUseAuth()
+vi.mock('../context/AuthContext', () => ({
+    useAuth: () => mockState.auth
 }));
 
 // Mock react-router-dom navigate
@@ -24,7 +26,7 @@ vi.mock('react-router-dom', async () => {
 });
 
 function renderNavbar(currentUser = null, onOpenAuth = vi.fn()) {
-    mockUseAuth.mockReturnValue({ currentUser, logout: mockLogout });
+    mockState.auth = { currentUser, logout: mockState.logout };
     return render(
         <MemoryRouter>
             <Navbar onOpenAuth={onOpenAuth} />
@@ -111,7 +113,7 @@ describe('Navbar — Candidate (Student) State', () => {
     test('clicking logout button calls logout()', () => {
         renderNavbar(candidateUser);
         fireEvent.click(screen.getByTitle('Logout'));
-        expect(mockLogout).toHaveBeenCalledTimes(1);
+        expect(mockState.logout).toHaveBeenCalledTimes(1);
     });
 });
 
