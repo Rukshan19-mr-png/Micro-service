@@ -68,10 +68,12 @@ services:
       - EVENT_SERVICE_URL=http://event-service:5002
       - PAYMENT_SERVICE_URL=http://payment-service:5004
       - NOTIFICATION_SERVICE_URL=http://notification-service:5005
+      - CV_SERVICE_URL=http://cv-service:5007
     depends_on:
       - event-service
       - payment-service
       - notification-service
+      - cv-service
     command: sh -c "cd /app/services/booking-service && npm install && npm start"
 
   payment-service:
@@ -99,8 +101,22 @@ services:
       - MONGO_URI=mongodb://mongo:27017/notification_db
     depends_on:
       - mongo
-      - MONGO_URI=mongodb://mongo:27017/notification_db
     command: sh -c "cd /app/services/notification-service && npm install && npm start"
+
+  cv-service:
+    image: node:20-alpine
+    container_name: cv-service
+    working_dir: /app/services/cv-service
+    volumes:
+      - ../:/app
+    ports:
+      - "5007:5007"
+    environment:
+      - PORT=5007
+      - MONGO_URI=mongodb://mongo:27017/cv_db
+    depends_on:
+      - mongo
+    command: sh -c "cd /app/services/cv-service && npm install && npm start"
 
   api-gateway:
     image: node:20-alpine
@@ -118,6 +134,7 @@ services:
       - PAYMENT_SERVICE_URL=http://payment-service:5004
       - NOTIFICATION_SERVICE_URL=http://notification-service:5005
       - ANALYTICS_SERVICE_URL=http://analytics-service:5006
+      - CV_SERVICE_URL=http://cv-service:5007
       - CORS_ORIGIN=http://localhost:5173
     depends_on:
       - auth-service
@@ -126,6 +143,7 @@ services:
       - payment-service
       - notification-service
       - analytics-service
+      - cv-service
     command: sh -c "cd /app/api-gateway && npm install && node index.js"
 
   analytics-service:
