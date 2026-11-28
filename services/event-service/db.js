@@ -60,7 +60,7 @@ const initDb = async (seedData = []) => {
         return true;
     } catch (error) {
         ready = false;
-        console.warn('MongoDB unavailable. Event/Internship service will use in-memory state for this run.');
+        console.error('MongoDB unavailable. Refusing to start internship service without persistent storage.');
         return false;
     }
 };
