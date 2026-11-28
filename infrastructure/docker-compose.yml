@@ -64,6 +64,7 @@ services:
       - "5003:5003"
     environment:
       - PORT=5003
+      - MONGO_URI=mongodb://mongo:27017/booking_db
       - EVENT_SERVICE_URL=http://event-service:5002
       - PAYMENT_SERVICE_URL=http://payment-service:5004
       - NOTIFICATION_SERVICE_URL=http://notification-service:5005
@@ -95,6 +96,10 @@ services:
       - "5005:5005"
     environment:
       - PORT=5005
+      - MONGO_URI=mongodb://mongo:27017/notification_db
+    depends_on:
+      - mongo
+      - MONGO_URI=mongodb://mongo:27017/notification_db
     command: sh -c "cd /app/services/notification-service && npm install && npm start"
 
   api-gateway:
