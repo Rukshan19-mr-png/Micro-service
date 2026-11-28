@@ -74,6 +74,7 @@ SERVICES.forEach(svc => {
       DB_HOST: process.env.DB_HOST || 'localhost',
       DB_PORT: process.env.DB_PORT || '5432',
       MONGO_URI: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/event_db',
+      JWT_SECRET: process.env.JWT_SECRET || 'local-development-secret-change-me',
       API_GATEWAY_URL: 'http://localhost:8000'
     },
     stdio: ['ignore', 'pipe', 'pipe']
