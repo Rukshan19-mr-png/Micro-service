@@ -57,7 +57,8 @@ export const AuthProvider = ({ children }) => {
   };
 
   const authHeader = () => {
-    return token ? { headers: { authorization: `Bearer ${token}` } } : {};
+    const activeToken = token || localStorage.getItem('token');
+    return activeToken ? { headers: { authorization: `Bearer ${activeToken}` } } : {};
   };
 
   return (
