@@ -2,6 +2,8 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
+const pdfParse = require('pdf-parse');
+const { validatePdfPayload, extractSuggestedData } = require('../services/cv-service/helpers');
 const { Pool } = require('pg');
 
 const app = express();
@@ -191,6 +193,30 @@ const Notification = mongoose.models.Notification || mongoose.model('Notificatio
     timestamp: String
 }, { strict: true }));
 
+const CVMetadata = mongoose.models.CVMetadata || mongoose.model('CVMetadata', new mongoose.Schema({
+    candidateId: { type: Number, required: true, index: true },
+    originalName: { type: String, required: true },
+    mimeType: { type: String, default: 'application/pdf' },
+    fileSize: { type: Number, required: true },
+    gridFsId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    processingStatus: { type: String, enum: ['processing', 'ready', 'failed'], default: 'processing' },
+    suggestedData: { type: mongoose.Schema.Types.Mixed, default: {} },
+    extractedTextLength: { type: Number, default: 0 },
+    processingError: { type: String, default: '' },
+    createdAt: { type: Date, default: Date.now }
+}, { strict: true }));
+
+const CandidateProfile = mongoose.models.CandidateProfile || mongoose.model('CandidateProfile', new mongoose.Schema({
+    candidateId: { type: Number, required: true, unique: true },
+    fullName: { type: String, default: '' },
+    education: { type: [String], default: [] },
+    skills: { type: [String], default: [] },
+    projects: { type: [String], default: [] },
+    experience: { type: [String], default: [] },
+    confirmedAt: { type: Date, default: null },
+    updatedAt: { type: Date, default: Date.now }
+}, { strict: true }));
+
 // ─── MIDDLEWARE ──────────────────────────────────────────────────────────────
 const authenticate = (req, res, next) => {
     const authHeader = req.headers.authorization || '';
@@ -363,6 +389,128 @@ app.get(['/api/auth/verify', '/auth/verify'], authenticate, (req, res) => {
     res.json({ valid: true, user: req.user });
 });
 
+// ─── PROFILE / CV ROUTES ─────────────────────────────────────────────────────
+app.get(['/api/profiles/me/cv', '/profiles/me/cv'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'CV storage unavailable' });
+    const cv = await CVMetadata.find({ candidateId: req.user.userId }).sort({ createdAt: -1 }).lean();
+    res.json(cv.map((item) => ({
+        cvId: String(item._id),
+        originalName: item.originalName,
+        fileSize: item.fileSize,
+        processingStatus: item.processingStatus,
+        suggestedData: item.suggestedData,
+        createdAt: item.createdAt
+    })));
+});
+
+app.post(['/api/profiles/me/cv', '/profiles/me/cv'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'CV storage unavailable' });
+    const validation = validatePdfPayload(req.body);
+    if (!validation.valid) return res.status(validation.status).json({ error: validation.error });
+
+    try {
+        const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'candidate-cvs' });
+        const upload = bucket.openUploadStream(String(req.body.fileName).trim(), {
+            metadata: { candidateId: req.user.userId, mimeType: 'application/pdf' },
+            contentType: 'application/pdf'
+        });
+        upload.end(validation.bytes);
+        const gridFsId = await new Promise((resolve, reject) => {
+            upload.once('finish', () => resolve(upload.id));
+            upload.once('error', reject);
+        });
+
+        const metadata = await CVMetadata.create({
+            candidateId: req.user.userId,
+            originalName: String(req.body.fileName).trim(),
+            fileSize: validation.bytes.length,
+            gridFsId
+        });
+
+        try {
+            const parsed = await pdfParse(validation.bytes);
+            metadata.processingStatus = 'ready';
+            metadata.suggestedData = extractSuggestedData(parsed.text);
+            metadata.extractedTextLength = String(parsed.text || '').length;
+            await metadata.save();
+        } catch (error) {
+            metadata.processingStatus = 'failed';
+            metadata.processingError = 'PDF text extraction failed';
+            await metadata.save();
+        }
+
+        res.status(201).json({
+            cvId: String(metadata._id),
+            originalName: metadata.originalName,
+            fileSize: metadata.fileSize,
+            processingStatus: metadata.processingStatus,
+            suggestedData: metadata.suggestedData
+        });
+    } catch (error) {
+        console.error('CV upload failed:', error.message);
+        res.status(500).json({ error: 'CV upload failed' });
+    }
+});
+
+app.get(['/api/profiles/me/cv/:cvId/download', '/profiles/me/cv/:cvId/download'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'CV storage unavailable' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.cvId)) return res.status(404).json({ error: 'CV not found' });
+    const metadata = await CVMetadata.findOne({ _id: req.params.cvId, candidateId: req.user.userId }).lean();
+    if (!metadata) return res.status(404).json({ error: 'CV not found or not owned by this candidate' });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${metadata.originalName.replace(/[^A-Za-z0-9_.-]/g, '_')}"`);
+    new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'candidate-cvs' })
+        .openDownloadStream(metadata.gridFsId)
+        .on('error', () => res.status(404).json({ error: 'CV file not found' }))
+        .pipe(res);
+});
+
+app.get(['/api/profiles/me', '/profiles/me'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Profile storage unavailable' });
+    const profile = await CandidateProfile.findOne({ candidateId: req.user.userId }).lean();
+    res.json(profile ? {
+        candidateId: profile.candidateId,
+        fullName: profile.fullName,
+        education: profile.education,
+        skills: profile.skills,
+        projects: profile.projects,
+        experience: profile.experience,
+        confirmedAt: profile.confirmedAt
+    } : {
+        candidateId: req.user.userId,
+        fullName: '',
+        education: [],
+        skills: [],
+        projects: [],
+        experience: [],
+        confirmedAt: null
+    });
+});
+
+app.patch(['/api/profiles/me', '/profiles/me'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Profile storage unavailable' });
+    const toStringList = (value) => Array.isArray(value)
+        ? [...new Set(value.map((item) => String(item).trim()).filter(Boolean))]
+        : [];
+    const update = {
+        candidateId: req.user.userId,
+        fullName: typeof req.body.fullName === 'string' ? req.body.fullName.trim().slice(0, 200) : '',
+        education: toStringList(req.body.education).slice(0, 50),
+        skills: toStringList(req.body.skills).slice(0, 100),
+        projects: toStringList(req.body.projects).slice(0, 50),
+        experience: toStringList(req.body.experience).slice(0, 50),
+        confirmedAt: new Date(),
+        updatedAt: new Date()
+    };
+    const profile = await CandidateProfile.findOneAndUpdate(
+        { candidateId: req.user.userId },
+        { $set: update },
+        { upsert: true, new: true }
+    ).lean();
+    res.json(profile);
+});
+
 // ─── INTERNSHIP ROUTES ───────────────────────────────────────────────────────
 app.get(['/api/internships', '/internships', '/api/events'], async (req, res) => {
     const { category, search, workMode, applicantOrigin } = req.query;
@@ -498,6 +646,15 @@ app.post(['/api/bookings', '/bookings'], authenticate, async (req, res) => {
     const applicant = req.body.applicant || {};
     const cvName = String(applicant.cvName || '').trim();
     const cvData = String(applicant.cvData || '').trim();
+    const cvFileId = String(applicant.cvFileId || '').trim();
+
+    if (cvFileId) {
+        if (!mongoose.Types.ObjectId.isValid(cvFileId)) {
+            return res.status(400).json({ error: 'Invalid CV file reference' });
+        }
+        const cv = await CVMetadata.findOne({ _id: cvFileId, candidateId: userId }).lean();
+        if (!cv) return res.status(404).json({ error: 'CV not found or not owned by this candidate' });
+    }
 
     if (userRole === 'company') {
         return res.status(403).json({ error: 'Company accounts cannot apply for internships' });
@@ -567,8 +724,8 @@ app.post(['/api/bookings', '/bookings'], authenticate, async (req, res) => {
         applicant: {
             ...applicant,
             cvData: undefined,
-            cvStored: false,
-            cvMetadataStatus: 'VALIDATED_NOT_STORED'
+            cvStored: Boolean(cvFileId),
+            cvMetadataStatus: cvFileId ? 'PERSISTED_PRIVATE_STORAGE' : 'VALIDATED_LEGACY_METADATA'
         }
     };
 
