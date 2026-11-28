@@ -6,7 +6,7 @@
 import { render, screen, act, waitFor } from '@testing-library/react';
 import { vi, describe, test, expect, beforeEach } from 'vitest';
 import axios from 'axios';
-import { AuthProvider, useAuth } from '../../context/AuthContext';
+import { AuthProvider, useAuth } from '../context/AuthContext';
 import React from 'react';
 
 // Mock axios
