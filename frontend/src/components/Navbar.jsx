@@ -28,7 +28,10 @@ const Navbar = ({ onOpenAuth }) => {
             <Link to="/internships" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Browse</Link>
             
             {(currentUser?.role === 'candidate' || currentUser?.role === 'student') && (
-              <Link to="/applications" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">My Applications</Link>
+              <>
+                <Link to="/career-profile" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Career Profile</Link>
+                <Link to="/applications" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">My Applications</Link>
+              </>
             )}
             
             {currentUser?.role === 'company' && (
@@ -82,7 +85,10 @@ const Navbar = ({ onOpenAuth }) => {
           <Link to="/internships" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">Browse</Link>
           
           {(currentUser?.role === 'candidate' || currentUser?.role === 'student') && (
-            <Link to="/applications" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">My Applications</Link>
+            <>
+              <Link to="/career-profile" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">Career Profile</Link>
+              <Link to="/applications" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">My Applications</Link>
+            </>
           )}
           
           {currentUser?.role === 'company' && (
