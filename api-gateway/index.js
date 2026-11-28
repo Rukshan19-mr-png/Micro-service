@@ -2,7 +2,7 @@ const express = require('express');
 const axios = require('axios');
 axios.defaults.timeout = 5000;
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '6mb' }));
 app.use((req, res, next) => {
     req.requestId = req.headers['x-request-id'] || `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     res.setHeader('x-request-id', req.requestId);
@@ -24,7 +24,8 @@ const SERVICES = {
     applications: process.env.BOOKING_SERVICE_URL || 'http://localhost:5003',
     payments: process.env.PAYMENT_SERVICE_URL || 'http://localhost:5004',
     notifications: process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:5005',
-    analytics: process.env.ANALYTICS_SERVICE_URL || 'http://localhost:5006'
+    analytics: process.env.ANALYTICS_SERVICE_URL || 'http://localhost:5006',
+    cv: process.env.CV_SERVICE_URL || 'http://localhost:5007'
 };
 
 const forwardError = (res, err, fallback) => {
@@ -187,6 +188,66 @@ app.get('/api/notifications', authenticate, async (req, res) => {
         res.status(response.status).json(response.data);
     } catch (err) {
         forwardError(res, err, 'Notification Service Error');
+    }
+});
+
+// ─── Profile / CV Routes ─────────────────────────────────────────────────────
+
+app.get('/api/profiles/me', authenticate, async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.cv}/profiles/me`, {
+            params: { userId: req.user.userId }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Profile Service Error');
+    }
+});
+
+app.get('/api/profiles/me/cv', authenticate, async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.cv}/profiles/me/cv`, {
+            params: { userId: req.user.userId }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Profile Service Error');
+    }
+});
+
+app.post('/api/profiles/me/cv', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.post(`${SERVICES.cv}/profiles/me/cv`, req.body, {
+            params: { userId: req.user.userId }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Profile Service Error');
+    }
+});
+
+app.patch('/api/profiles/me', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.patch(`${SERVICES.cv}/profiles/me`, req.body, {
+            params: { userId: req.user.userId }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Profile Service Error');
+    }
+});
+
+app.get('/api/profiles/me/cv/:cvId/download', authenticate, async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.cv}/profiles/me/cv/${req.params.cvId}/download`, {
+            params: { userId: req.user.userId },
+            responseType: 'arraybuffer'
+        });
+        res.setHeader('Content-Type', response.headers['content-type'] || 'application/pdf');
+        res.setHeader('Content-Disposition', response.headers['content-disposition'] || 'inline');
+        res.send(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Profile Service Error');
     }
 });
 
