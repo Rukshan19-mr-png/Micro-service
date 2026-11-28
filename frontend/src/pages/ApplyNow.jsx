@@ -49,6 +49,7 @@ const ApplyNow = ({ onOpenAuth }) => {
 
   const [cvName, setCvName] = useState('');
   const [cvBase64, setCvBase64] = useState('');
+  const [cvFileId, setCvFileId] = useState('');
 
   useEffect(() => {
     if (currentUser) {
@@ -109,9 +110,23 @@ const ApplyNow = ({ onOpenAuth }) => {
     }
 
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       setCvBase64(reader.result);
       setCvName(file.name);
+      if (token) {
+        try {
+          const upload = await axios.post(
+            `${API_BASE}/profiles/me/cv`,
+            { fileName: file.name, fileData: reader.result },
+            authHeader()
+          );
+          setCvFileId(upload.data.cvId);
+        } catch (err) {
+          setErrorMessage(err.response?.data?.error || 'CV upload failed');
+          setCvName('');
+          setCvBase64('');
+        }
+      }
     };
     reader.readAsDataURL(file);
   };
@@ -122,7 +137,7 @@ const ApplyNow = ({ onOpenAuth }) => {
     if (!form.phone.trim()) return 'Phone Number is required';
     if (!form.location.trim()) return 'Location is required';
     if (!form.countryOfOrigin.trim()) return 'Country of Origin / Nationality is required';
-    if (!cvBase64) return 'Please upload your CV before proceeding';
+    if (!cvFileId && !cvBase64) return 'Please upload your CV before proceeding';
     return null;
   };
 
@@ -183,7 +198,8 @@ const ApplyNow = ({ onOpenAuth }) => {
             experience: form.experience.trim(),
             coverLetter: form.coverLetter.trim(),
             cvName,
-            cvData: cvBase64
+            cvFileId,
+            cvData: cvFileId ? '' : cvBase64
           }
         },
         authHeader()
