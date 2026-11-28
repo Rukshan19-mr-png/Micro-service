@@ -44,10 +44,7 @@ const ApplyNow = ({ onOpenAuth }) => {
     timezoneAvailability: 'IST (UTC+5:30) / Flexible',
     skills: '',
     experience: '',
-    coverLetter: '',
-    cardNumber: '4111 1111 1111 1111',
-    cardExpiry: '12/28',
-    cardCvv: '123'
+    coverLetter: ''
   });
 
   const [cvName, setCvName] = useState('');
@@ -88,12 +85,26 @@ const ApplyNow = ({ onOpenAuth }) => {
     if (errorMessage) setErrorMessage('');
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
-      alert('File size exceeds 5MB limit. Please select a smaller PDF or Word document.');
+      alert('File size exceeds 5MB limit. Please select a smaller PDF.');
+      return;
+    }
+
+    if (!file.name.toLowerCase().endsWith('.pdf') || file.type !== 'application/pdf') {
+      alert('Only PDF CV files are accepted.');
+      e.target.value = '';
+      return;
+    }
+
+    const header = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+    const signature = String.fromCharCode(...header);
+    if (!signature.startsWith('%PDF-')) {
+      alert('The selected file is not a valid PDF.');
+      e.target.value = '';
       return;
     }
 
@@ -160,11 +171,6 @@ const ApplyNow = ({ onOpenAuth }) => {
         {
           eventId: internship.id,
           quantity: 1,
-          paymentDetails: {
-            cardNumber: form.cardNumber.replace(/\s/g, ''),
-            expiry: form.cardExpiry,
-            cvv: form.cardCvv
-          },
           applicant: {
             fullName: form.fullName.trim(),
             email: form.email.trim(),
@@ -272,11 +278,7 @@ const ApplyNow = ({ onOpenAuth }) => {
                 <div className="flex items-center gap-3">
                   <CreditCard size={16} className="text-indigo-300" />
                   <span>
-                    {!isLocalPhone(form.phone) ? (
-                      <>Foreign Worker Fee: <strong className="text-amber-300">$15 USD</strong></>
-                    ) : (
-                      <>Local Candidate Fee: <strong className="text-emerald-300">FREE ($0)</strong></>
-                    )}
+                    <strong className="text-emerald-300">Application Fee: FREE</strong>
                   </span>
                 </div>
               </div>
@@ -445,7 +447,7 @@ const ApplyNow = ({ onOpenAuth }) => {
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                 : 'bg-amber-50 text-amber-800 border border-amber-200'
                             }`}>
-                              {isLocalPhone(form.phone) ? '🇱🇰 Local Candidate (FREE)' : '✈️ Foreign Candidate ($15 USD Fee)'}
+                              {'Free application'}
                             </span>
                           )}
                         </div>
@@ -631,64 +633,17 @@ const ApplyNow = ({ onOpenAuth }) => {
                       <p><span className="font-semibold text-slate-700">Attached Resume:</span> {cvName}</p>
                     </div>
 
-                    {/* Conditional Payment / Free Notice Banner based on Applicant Phone Identification */}
-                    {!isLocalPhone(form.phone) ? (
-                      <div className="border border-amber-200 bg-amber-50/70 p-5 rounded-2xl space-y-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2 text-amber-950 font-bold">
-                            <CreditCard className="text-amber-600" size={20} />
-                            <span>Foreign Applicant International Verification Fee</span>
-                          </div>
-                          <span className="text-xl font-black text-amber-700">$15 USD</span>
-                        </div>
-                        <p className="text-xs text-amber-800">
-                          Identified as an international foreign candidate ({form.phone}). Foreign applicant processing includes international identity check and platform verification. Local Sri Lankan candidate applications (+94 / 07...) remain 100% free across all companies.
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                          <div className="sm:col-span-2">
-                            <label className="block text-xs font-bold text-slate-600 mb-1">Test Card Number</label>
-                            <input
-                              type="text"
-                              value={form.cardNumber}
-                              onChange={handleInputChange('cardNumber')}
-                              className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono text-sm bg-white"
-                            />
-                          </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <div>
-                              <label className="block text-xs font-bold text-slate-600 mb-1">Expiry</label>
-                              <input
-                                type="text"
-                                value={form.cardExpiry}
-                                onChange={handleInputChange('cardExpiry')}
-                                className="w-full px-2 py-2 rounded-lg border border-slate-200 font-mono text-sm bg-white text-center"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-bold text-slate-600 mb-1">CVV</label>
-                              <input
-                                type="text"
-                                value={form.cardCvv}
-                                onChange={handleInputChange('cardCvv')}
-                                className="w-full px-2 py-2 rounded-lg border border-slate-200 font-mono text-sm bg-white text-center"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="border border-emerald-200 bg-emerald-50/70 p-5 rounded-2xl flex items-center gap-4">
+                    <div className="border border-emerald-200 bg-emerald-50/70 p-5 rounded-2xl flex items-center gap-4">
                         <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center font-bold text-xl flex-shrink-0 shadow-md">
-                          🇱🇰
+                          0
                         </div>
                         <div>
-                          <h4 className="font-bold text-emerald-900 text-base">100% Free Application for Local Candidates</h4>
+                          <h4 className="font-bold text-emerald-900 text-base">Free Application — No Candidate Payment</h4>
                           <p className="text-emerald-700 text-sm mt-0.5">
-                            Local Sri Lankan applicant phone number identified ({form.phone}). Your application to {internship?.company} is completely free of charge!
+                            Applications are not charged. Your CV is sent as application metadata only and is not treated as a payment record.
                           </p>
                         </div>
-                      </div>
-                    )}
+                    </div>
 
                     <div className="flex items-center justify-between pt-4">
                       <button
@@ -702,12 +657,10 @@ const ApplyNow = ({ onOpenAuth }) => {
                       <button
                         type="submit"
                         disabled={submitting}
-                        className={`flex items-center justify-center gap-2 px-8 py-3.5 text-white font-bold rounded-xl shadow-lg transition-all active:scale-95 disabled:opacity-70 ${
-                          !isLocalPhone(form.phone) ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200' : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200'
-                        }`}
+                        className="flex items-center justify-center gap-2 px-8 py-3.5 text-white font-bold rounded-xl shadow-lg transition-all active:scale-95 disabled:opacity-70 bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200"
                       >
                         {submitting ? <Loader2 size={20} className="animate-spin" /> : <Send size={20} />}
-                        {submitting ? 'Processing Application...' : (!isLocalPhone(form.phone) ? 'Pay $15 USD & Submit' : 'Submit Application (Free)')}
+                        {submitting ? 'Processing Application...' : 'Submit Application (Free)'}
                       </button>
                     </div>
                   </div>
