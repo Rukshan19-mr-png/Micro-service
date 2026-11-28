@@ -6,10 +6,13 @@ const app = express();
 app.use(express.json());
 
 const db = require('./db');
-const JWT_SECRET = process.env.JWT_SECRET || 'change_this_secret_in_production';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+    console.error('JWT_SECRET is required');
+    process.exit(1);
+}
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '2h';
 const PORT = process.env.PORT || 5001;
-const memoryUsers = [];
 
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const isValidWebsite = (website) => {
@@ -47,27 +50,9 @@ async function createUser(email, password, role = 'candidate', profile = {}) {
         return result.rows[0];
     }
 
-    if (memoryUsers.some((user) => user.email === email)) {
-        const duplicate = new Error('Email already exists');
-        duplicate.code = '23505';
-        throw duplicate;
-    }
-
-    const user = {
-        id: memoryUsers.length + 1,
-        email,
-        password: hashedPassword,
-        role: normalizedRole,
-        name,
-        phone,
-        website,
-        university,
-        fieldOfStudy,
-        location,
-        createdAt: new Date().toISOString()
-    };
-    memoryUsers.push(user);
-    return user;
+    const unavailable = new Error('Auth database is unavailable');
+    unavailable.code = 'DB_UNAVAILABLE';
+    throw unavailable;
 }
 
 async function findUserByEmail(email) {
@@ -76,14 +61,16 @@ async function findUserByEmail(email) {
         return result.rows[0];
     }
 
-    return memoryUsers.find((user) => user.email === email);
+    const unavailable = new Error('Auth database is unavailable');
+    unavailable.code = 'DB_UNAVAILABLE';
+    throw unavailable;
 }
 
 app.get('/health', (req, res) => {
     res.json({
         service: 'auth-service',
         status: 'ok',
-        storage: db.isReady() ? 'postgres' : 'memory'
+        storage: db.isReady() ? 'postgres' : 'unavailable'
     });
 });
 
@@ -189,6 +176,7 @@ app.get('/auth/verify', (req, res) => {
     }
 });
 
-db.initDb().finally(() => {
+db.initDb().then((ready) => {
+    if (!ready) process.exit(1);
     app.listen(PORT, () => console.log(`Auth Service running on port ${PORT}`));
 });
