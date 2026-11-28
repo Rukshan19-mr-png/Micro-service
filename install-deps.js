@@ -8,7 +8,8 @@ const dirs = [
   'services/event-service',
   'services/booking-service',
   'services/payment-service',
-  'services/notification-service'
+  'services/notification-service',
+  'services/cv-service'
 ];
 
 const allDeps = new Set();
