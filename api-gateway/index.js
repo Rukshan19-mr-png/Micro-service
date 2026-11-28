@@ -1,7 +1,13 @@
 const express = require('express');
 const axios = require('axios');
+axios.defaults.timeout = 5000;
 const app = express();
 app.use(express.json());
+app.use((req, res, next) => {
+    req.requestId = req.headers['x-request-id'] || `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    res.setHeader('x-request-id', req.requestId);
+    next();
+});
 
 app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', process.env.CORS_ORIGIN || '*');
@@ -22,7 +28,7 @@ const SERVICES = {
 };
 
 const forwardError = (res, err, fallback) => {
-    const status = err.response?.status || 502;
+    const status = err.code === 'ECONNABORTED' || err.code === 'ECONNREFUSED' ? 503 : (err.response?.status || 502);
     res.status(status).json(err.response?.data || { error: fallback });
 };
 
