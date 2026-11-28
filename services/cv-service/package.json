@@ -1,0 +1,14 @@
+{
+  "name": "cv-service",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "mongoose": "^9.7.3",
+    "nexusevent-monorepo": "file:../..",
+    "pdf-parse": "^1.1.1"
+  }
+}
