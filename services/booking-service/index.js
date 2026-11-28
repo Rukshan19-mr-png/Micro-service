@@ -23,7 +23,8 @@ let mongoReady = false;
 const SERVICES = {
     internships: process.env.EVENT_SERVICE_URL || 'http://localhost:5002',
     payments: process.env.PAYMENT_SERVICE_URL || 'http://localhost:5004',
-    notifications: process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:5005'
+    notifications: process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:5005',
+    cv: process.env.CV_SERVICE_URL || 'http://localhost:5007'
 };
 
 app.get('/health', async (req, res) => {
@@ -64,6 +65,7 @@ app.post('/bookings', async (req, res) => {
     const coverLetter = String(applicant.coverLetter || '').trim();
     const cvName = String(applicant.cvName || '').trim();
     const cvData = String(applicant.cvData || '').trim();
+    const cvFileId = String(applicant.cvFileId || '').trim();
 
     if (!Number.isInteger(internshipId) || internshipId < 1) {
         return res.status(400).json({ error: 'A valid internship ID (eventId) is required' });
@@ -88,6 +90,20 @@ app.post('/bookings', async (req, res) => {
 
     if (!/\.pdf$/i.test(cvName)) {
         return res.status(400).json({ error: 'Only PDF CV files are accepted' });
+    }
+
+    if (cvFileId) {
+        if (!mongoose.Types.ObjectId.isValid(cvFileId)) {
+            return res.status(400).json({ error: 'Invalid CV file reference' });
+        }
+        try {
+            await axios.get(`${SERVICES.cv}/profiles/me/cv/${cvFileId}`, {
+                params: { userId: String(userId) }
+            });
+        } catch (err) {
+            const status = err.response?.status === 404 ? 404 : 502;
+            return res.status(status).json({ error: 'CV not found or not owned by this candidate' });
+        }
     }
 
     if (cvData) {
@@ -147,8 +163,9 @@ app.post('/bookings', async (req, res) => {
                 experience,
                 coverLetter,
                 cvName,
-                cvStored: false,
-                cvMetadataStatus: 'VALIDATED_NOT_STORED'
+                cvFileId,
+                cvStored: Boolean(cvFileId),
+                cvMetadataStatus: cvFileId ? 'PERSISTED_PRIVATE_STORAGE' : 'VALIDATED_LEGACY_METADATA'
             }
         };
         await Application.create(application);
