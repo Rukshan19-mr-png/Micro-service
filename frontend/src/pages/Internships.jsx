@@ -320,7 +320,7 @@ const Internships = ({ onOpenAuth }) => {
                             🇱🇰 SL: FREE
                           </span>
                           <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
-                            ✈️ Foreign: $15
+                            ✈️ Foreign: FREE
                           </span>
                         </div>
                       </div>
