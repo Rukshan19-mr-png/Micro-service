@@ -8,6 +8,7 @@ const SERVICES = [
   { name: 'payment-service', script: 'services/payment-service/index.js', port: 5004, color: '\x1b[33m' },
   { name: 'notification-service', script: 'services/notification-service/index.js', port: 5005, color: '\x1b[35m' },
   { name: 'analytics-service', script: 'services/analytics-service/index.js', port: 5006, color: '\x1b[94m' },
+  { name: 'cv-service', script: 'services/cv-service/index.js', port: 5007, color: '\x1b[95m' },
   { name: 'api-gateway', script: 'api-gateway/index.js', port: 8000, color: '\x1b[96m' },
   {
     name: 'frontend',
