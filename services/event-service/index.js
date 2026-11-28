@@ -445,7 +445,7 @@ const getInternships = async () => {
         const docs = await db.Internship.find().sort({ id: 1 }).lean();
         return docs;
     }
-    return INTERNSHIPS;
+    throw new Error('Persistent internship storage is unavailable');
 };
 
 const findInternship = async (id) => {
@@ -453,7 +453,7 @@ const findInternship = async (id) => {
     if (db.isReady()) {
         return await db.Internship.findOne({ id: numericId }).lean();
     }
-    return INTERNSHIPS.find((item) => item.id === numericId);
+    throw new Error('Persistent internship storage is unavailable');
 };
 
 app.get('/health', async (req, res) => {
@@ -599,7 +599,8 @@ app.patch('/internships/:id/release', async (req, res) => {
     res.json({ success: true, internship, released: quantity, remaining: internship.available });
 });
 
-db.initDb(INTERNSHIPS).finally(() => {
+db.initDb(INTERNSHIPS).then((ready) => {
+    if (!ready) process.exit(1);
     app.listen(PORT, () => console.log(`Internship Service running on port ${PORT}`));
 });
 
