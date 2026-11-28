@@ -1,28 +1,45 @@
 const express = require('express');
 const axios = require('axios');
+const mongoose = require('mongoose');
 const app = express();
 app.use(express.json());
 
-// In-memory application store
-const APPLICATIONS = [];
 const PORT = process.env.PORT || 5003;
+const MONGO_URI = process.env.BOOKING_MONGO_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/booking_db';
+const Application = mongoose.models.Application || mongoose.model('Application', new mongoose.Schema({
+    id: { type: Number, required: true, unique: true },
+    eventId: Number,
+    eventTitle: String,
+    company: String,
+    userId: Number,
+    quantity: Number,
+    totalAmount: Number,
+    status: String,
+    transactionId: String,
+    appliedAt: String,
+    applicant: mongoose.Schema.Types.Mixed
+}, { strict: true }));
+let mongoReady = false;
 const SERVICES = {
     internships: process.env.EVENT_SERVICE_URL || 'http://localhost:5002',
     payments: process.env.PAYMENT_SERVICE_URL || 'http://localhost:5004',
     notifications: process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:5005'
 };
 
-app.get('/health', (req, res) => {
-    res.json({ service: 'application-service', status: 'ok', applications: APPLICATIONS.length });
+app.get('/health', async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ service: 'application-service', status: 'down', storage: 'unavailable' });
+    const applications = await Application.countDocuments();
+    res.json({ service: 'application-service', status: 'ok', storage: 'mongodb', applications });
 });
 
 // Get applications (optionally filtered by userId)
-app.get('/bookings', (req, res) => {
+app.get('/bookings', async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Application storage unavailable' });
     const userId = req.query.userId;
     if (userId) {
-        return res.json(APPLICATIONS.filter((app) => String(app.userId) === String(userId)));
+        return res.json(await Application.find({ userId: Number(userId) }).sort({ id: -1 }).lean());
     }
-    res.json(APPLICATIONS);
+    res.json(await Application.find().sort({ id: -1 }).lean());
 });
 
 // Submit an internship application
@@ -69,6 +86,22 @@ app.post('/bookings', async (req, res) => {
         return res.status(400).json({ error: 'Please complete all applicant details and upload a CV' });
     }
 
+    if (!/\.pdf$/i.test(cvName)) {
+        return res.status(400).json({ error: 'Only PDF CV files are accepted' });
+    }
+
+    if (cvData) {
+        try {
+            const base64 = cvData.replace(/^data:application\/pdf;base64,/, '');
+            const bytes = Buffer.from(base64, 'base64');
+            if (bytes.length > 5 * 1024 * 1024 || bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
+                return res.status(400).json({ error: 'The uploaded CV is invalid or exceeds 5MB' });
+            }
+        } catch {
+            return res.status(400).json({ error: 'The uploaded CV is invalid' });
+        }
+    }
+
     let reservationCreated = false;
 
     try {
@@ -83,7 +116,7 @@ app.post('/bookings', async (req, res) => {
         // Helper to check Sri Lanka phone number
         const cleanPhone = String(phone).replace(/[\s\-\(\)]/g, '');
         const isLocalApplicant = cleanPhone.startsWith('+94') || cleanPhone.startsWith('94') || cleanPhone.startsWith('07') || cleanPhone.startsWith('011') || cleanPhone.startsWith('01') || cleanPhone.startsWith('03') || cleanPhone.startsWith('08') || cleanPhone.startsWith('09');
-        const applicableFee = isLocalApplicant ? 0 : 15 * quantity;
+        const applicableFee = 0;
 
         // Step 3: Process verification fee payment
         const paymentResponse = await axios.post(`${SERVICES.payments}/payments/process`, {
@@ -92,8 +125,10 @@ app.post('/bookings', async (req, res) => {
         });
 
         // Step 4: Save the application record
+        if (!mongoReady) return res.status(503).json({ error: 'Application storage unavailable' });
+        const applicationCount = await Application.countDocuments();
         const application = {
-            id: APPLICATIONS.length + 1,
+            id: applicationCount + 1,
             eventId: internshipId,
             eventTitle: internship.title,
             company: internship.company,
@@ -112,10 +147,11 @@ app.post('/bookings', async (req, res) => {
                 experience,
                 coverLetter,
                 cvName,
-                cvData
+                cvStored: false,
+                cvMetadataStatus: 'VALIDATED_NOT_STORED'
             }
         };
-        APPLICATIONS.push(application);
+        await Application.create(application);
 
         // Step 5: Send notification (non-critical, fire-and-forget)
         try {
@@ -146,4 +182,12 @@ app.post('/bookings', async (req, res) => {
     }
 });
 
-app.listen(PORT, () => console.log(`Application Service running on port ${PORT}`));
+mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 3000 })
+    .then(() => {
+        mongoReady = true;
+        app.listen(PORT, () => console.log(`Application Service running on port ${PORT}`));
+    })
+    .catch((error) => {
+        console.error('MongoDB unavailable. Refusing to start application service without persistent storage:', error.message);
+        process.exit(1);
+    });
