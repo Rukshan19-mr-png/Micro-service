@@ -6,6 +6,9 @@
 // ─── Inline the payment logic for unit-testable isolation ────────────────────
 
 function processPayment(amount, paymentDetails) {
+    if (amount === null || amount === undefined || (typeof amount === 'string' && amount.trim() === '')) {
+        return { status: 400, body: { status: 'FAILED', error: 'A valid amount is required' } };
+    }
     if (!Number.isFinite(Number(amount)) || Number(amount) < 0) {
         return { status: 400, body: { status: 'FAILED', error: 'A valid amount is required' } };
     }
