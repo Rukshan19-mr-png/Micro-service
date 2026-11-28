@@ -44,7 +44,7 @@ const initDb = async () => {
     return true;
   } catch (error) {
     ready = false;
-    console.warn('PostgreSQL unavailable. Auth service will use in-memory users for this run.');
+    console.error('PostgreSQL unavailable. Refusing to start auth service without persistent storage.');
     return false;
   }
 };
