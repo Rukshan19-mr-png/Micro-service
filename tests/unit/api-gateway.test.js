@@ -305,7 +305,6 @@ describe('API Gateway — Booking Routes', () => {
 
     test('GET /api/bookings passes userId as query param to booking service', async () => {
         mockCandidateAuth();
-        axios.get.mockResolvedValueOnce({ data: { valid: true, user: CANDIDATE_USER } }); // second auth verify call won't happen since mock was consumed
         axios.get.mockResolvedValueOnce({ status: 200, data: [{ id: 1 }] });
         const res = await request(app)
             .get('/api/bookings')
