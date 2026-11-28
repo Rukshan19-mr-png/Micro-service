@@ -16,7 +16,10 @@ app.use((req, res, next) => {
     next();
 });
 
-const JWT_SECRET = process.env.JWT_SECRET || 'supersecret_vercel_key_2026';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+    throw new Error('JWT_SECRET is required');
+}
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '2h';
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/event_db';
 const isValidWebsite = (website) => {
@@ -62,8 +65,6 @@ const initPg = async () => {
 };
 initPg();
 
-const memoryUsers = [];
-
 async function createUser(email, password, role = 'candidate', profile = {}) {
     const hashedPassword = await bcrypt.hash(password, 10);
     const normalizedRole = role === 'student' ? 'candidate' : role;
@@ -76,26 +77,7 @@ async function createUser(email, password, role = 'candidate', profile = {}) {
         );
         return result.rows[0];
     }
-    if (memoryUsers.some((u) => u.email === email)) {
-        const err = new Error('Email already exists');
-        err.code = '23505';
-        throw err;
-    }
-    const user = { 
-        id: memoryUsers.length + 1, 
-        email, 
-        password: hashedPassword, 
-        role: normalizedRole, 
-        name,
-        phone,
-        website,
-        university,
-        fieldOfStudy,
-        location,
-        createdAt: new Date().toISOString() 
-    };
-    memoryUsers.push(user);
-    return user;
+    throw new Error('Persistent PostgreSQL auth storage is unavailable');
 }
 
 async function findUserByEmail(email) {
@@ -103,7 +85,7 @@ async function findUserByEmail(email) {
         const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
         return result.rows[0];
     }
-    return memoryUsers.find((u) => u.email === email);
+    throw new Error('Persistent PostgreSQL auth storage is unavailable');
 }
 
 // ─── MONGODB INTERNSHIP STORAGE ──────────────────────────────────────────────
@@ -175,7 +157,7 @@ const getInternships = async () => {
     if (mongoReady) {
         return await Internship.find().sort({ id: 1 }).lean();
     }
-    return memoryInternships;
+    throw new Error('Persistent MongoDB internship storage is unavailable');
 };
 
 const findInternship = async (id) => {
@@ -183,12 +165,31 @@ const findInternship = async (id) => {
     if (mongoReady) {
         return await Internship.findOne({ id: numericId }).lean();
     }
-    return memoryInternships.find((i) => i.id === numericId);
+    throw new Error('Persistent MongoDB internship storage is unavailable');
 };
 
-// ─── IN-MEMORY APPLICATIONS & NOTIFICATIONS STORE ──────────────────────────────
-const APPLICATIONS = [];
-const NOTIFICATIONS = [];
+// ─── PERSISTENT APPLICATIONS & NOTIFICATIONS STORE ───────────────────────────
+const Application = mongoose.models.Application || mongoose.model('Application', new mongoose.Schema({
+    id: { type: Number, required: true, unique: true },
+    eventId: Number,
+    eventTitle: String,
+    company: String,
+    userId: Number,
+    quantity: Number,
+    totalAmount: { type: Number, default: 0 },
+    status: String,
+    transactionId: String,
+    appliedAt: String,
+    applicant: mongoose.Schema.Types.Mixed
+}, { strict: true }));
+
+const Notification = mongoose.models.Notification || mongoose.model('Notification', new mongoose.Schema({
+    id: { type: Number, required: true, unique: true },
+    userId: Number,
+    message: String,
+    status: String,
+    timestamp: String
+}, { strict: true }));
 
 // ─── MIDDLEWARE ──────────────────────────────────────────────────────────────
 const authenticate = (req, res, next) => {
@@ -217,6 +218,8 @@ const requireRole = (...roles) => (req, res, next) => {
 // ─── HEALTH & METRICS ROUTES ─────────────────────────────────────────────────
 app.get(['/api/health', '/health'], async (req, res) => {
     const list = await getInternships();
+    const applications = mongoReady ? await Application.countDocuments() : 0;
+    const notifications = mongoReady ? await Notification.countDocuments() : 0;
     res.json({
         service: 'nexusevent-vercel-serverless',
         status: 'ok',
@@ -226,26 +229,29 @@ app.get(['/api/health', '/health'], async (req, res) => {
         },
         counts: {
             internships: list.length,
-            applications: APPLICATIONS.length,
-            notifications: NOTIFICATIONS.length
+            applications,
+            notifications
         }
     });
 });
 
 app.get(['/api/metrics', '/metrics'], async (req, res) => {
     const internships = await getInternships();
+    if (!mongoReady) return res.status(503).json({ error: 'Persistent application storage unavailable' });
+    const applications = await Application.find().lean();
+    const notifications = await Notification.find().sort({ id: -1 }).limit(5).lean();
     const totalInternships = internships.length;
     const openSlots = internships.reduce((sum, item) => sum + (item.available || 0), 0);
     const activeCompanies = new Set(internships.map((i) => i.company)).size;
-    const totalStudents = new Set(APPLICATIONS.map((a) => a.userId)).size;
+    const totalStudents = new Set(applications.map((a) => a.userId)).size;
 
     res.json({
         totalInternships,
         openSlots,
         activeCompanies,
-        totalApplications: APPLICATIONS.length,
+        totalApplications: applications.length,
         totalStudents,
-        recentNotifications: NOTIFICATIONS.slice(-5).reverse()
+        recentNotifications: notifications
     });
 });
 
@@ -396,6 +402,7 @@ app.get(['/api/internships/:id', '/internships/:id', '/api/events/:id'], async (
 });
 
 app.post(['/api/internships', '/internships'], authenticate, requireRole('company'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Persistent internship storage unavailable' });
     const { title, category, price, location, capacity, skills, description } = req.body;
     const company = req.user.name;
     const website = req.user.website;
@@ -475,9 +482,11 @@ app.patch(['/api/internships/:id/release', '/internships/:id/release'], async (r
 });
 
 // ─── BOOKING / APPLICATION ROUTES ───────────────────────────────────────────
-app.get(['/api/bookings', '/bookings'], authenticate, (req, res) => {
+app.get(['/api/bookings', '/bookings'], authenticate, async (req, res) => {
     const userId = req.user.userId;
-    res.json(APPLICATIONS.filter((app) => String(app.userId) === String(userId)));
+    if (!mongoReady) return res.status(503).json({ error: 'Application storage unavailable' });
+    const applications = await Application.find({ userId }).sort({ id: -1 }).lean();
+    res.json(applications);
 });
 
 app.post(['/api/bookings', '/bookings'], authenticate, async (req, res) => {
@@ -487,9 +496,26 @@ app.post(['/api/bookings', '/bookings'], authenticate, async (req, res) => {
     const quantity = Number(req.body.quantity || 1);
     const { paymentDetails } = req.body;
     const applicant = req.body.applicant || {};
+    const cvName = String(applicant.cvName || '').trim();
+    const cvData = String(applicant.cvData || '').trim();
 
     if (userRole === 'company') {
         return res.status(403).json({ error: 'Company accounts cannot apply for internships' });
+    }
+    if (!mongoReady) return res.status(503).json({ error: 'Application storage unavailable' });
+    if (!cvName || !/\.pdf$/i.test(cvName)) {
+        return res.status(400).json({ error: 'A PDF CV filename is required' });
+    }
+    if (cvData) {
+        try {
+            const base64 = cvData.replace(/^data:application\/pdf;base64,/, '');
+            const bytes = Buffer.from(base64, 'base64');
+            if (bytes.length > 5 * 1024 * 1024 || bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
+                return res.status(400).json({ error: 'The uploaded CV is invalid or exceeds 5MB' });
+            }
+        } catch {
+            return res.status(400).json({ error: 'The uploaded CV is invalid' });
+        }
     }
 
     const internship = await findInternship(internshipId);
@@ -510,7 +536,7 @@ app.post(['/api/bookings', '/bookings'], authenticate, async (req, res) => {
     // Payment handling
     const cleanPhone = String(applicant.phone || '').replace(/[\s\-\(\)]/g, '');
     const isLocalApplicant = cleanPhone.startsWith('+94') || cleanPhone.startsWith('94') || cleanPhone.startsWith('07') || cleanPhone.startsWith('011') || cleanPhone.startsWith('01') || cleanPhone.startsWith('03') || cleanPhone.startsWith('08') || cleanPhone.startsWith('09');
-    const applicableFee = isLocalApplicant ? 0 : 15 * quantity;
+    const applicableFee = 0;
 
     const cardNumber = String(paymentDetails?.cardNumber || '').replace(/\D/g, '');
     if (applicableFee > 0 && cardNumber.endsWith('0000')) {
@@ -526,8 +552,9 @@ app.post(['/api/bookings', '/bookings'], authenticate, async (req, res) => {
 
     const transactionId = applicableFee === 0 ? 'FREE_' + Date.now().toString(36).toUpperCase() : 'TX' + Date.now().toString(36).toUpperCase();
 
+    const applicationCount = await Application.countDocuments();
     const application = {
-        id: APPLICATIONS.length + 1,
+        id: applicationCount + 1,
         eventId: internshipId,
         eventTitle: internship.title,
         company: internship.company,
@@ -537,14 +564,20 @@ app.post(['/api/bookings', '/bookings'], authenticate, async (req, res) => {
         status: 'APPLIED',
         transactionId,
         appliedAt: new Date().toISOString(),
-        applicant
+        applicant: {
+            ...applicant,
+            cvData: undefined,
+            cvStored: false,
+            cvMetadataStatus: 'VALIDATED_NOT_STORED'
+        }
     };
 
-    APPLICATIONS.push(application);
+    await Application.create(application);
 
     // Save notification
-    NOTIFICATIONS.push({
-        id: NOTIFICATIONS.length + 1,
+    const notificationCount = await Notification.countDocuments();
+    await Notification.create({
+        id: notificationCount + 1,
         userId,
         message: `Application submitted for "${internship.title}" at ${internship.company}. Status: APPLIED.`,
         status: 'SENT',
@@ -555,9 +588,11 @@ app.post(['/api/bookings', '/bookings'], authenticate, async (req, res) => {
 });
 
 // ─── NOTIFICATION ROUTES ─────────────────────────────────────────────────────
-app.get(['/api/notifications', '/notifications'], authenticate, (req, res) => {
+app.get(['/api/notifications', '/notifications'], authenticate, async (req, res) => {
     const userId = req.user.userId;
-    res.json(NOTIFICATIONS.filter((n) => String(n.userId) === String(userId)));
+    if (!mongoReady) return res.status(503).json({ error: 'Notification storage unavailable' });
+    const notifications = await Notification.find({ userId }).sort({ id: -1 }).lean();
+    res.json(notifications);
 });
 
 module.exports = app;
