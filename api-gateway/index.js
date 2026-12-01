@@ -1,7 +1,10 @@
 const express = require('express');
 const axios = require('axios');
 const { ownsInternship } = require('../services/assessment-service/assessment');
-axios.defaults.timeout = 5000;
+const configuredTimeout = Number(process.env.SERVICE_REQUEST_TIMEOUT_MS);
+axios.defaults.timeout = Number.isInteger(configuredTimeout) && configuredTimeout > 0
+    ? configuredTimeout
+    : 5000;
 const app = express();
 app.use(express.json({ limit: '6mb' }));
 app.use((req, res, next) => {

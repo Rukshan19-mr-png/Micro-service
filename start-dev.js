@@ -77,8 +77,13 @@ SERVICES.forEach(svc => {
       DB_HOST: process.env.DB_HOST || 'localhost',
       DB_PORT: process.env.DB_PORT || '5432',
       MONGO_URI: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/event_db',
+      BOOKING_MONGO_URI: process.env.BOOKING_MONGO_URI || 'mongodb://127.0.0.1:27017/booking_db',
+      NOTIFICATION_MONGO_URI: process.env.NOTIFICATION_MONGO_URI || 'mongodb://127.0.0.1:27017/notification_db',
+      CV_MONGO_URI: process.env.CV_MONGO_URI || 'mongodb://127.0.0.1:27017/cv_db',
+      MATCHING_MONGO_URI: process.env.MATCHING_MONGO_URI || 'mongodb://127.0.0.1:27017/matching_db',
       ASSESSMENT_MONGO_URI: process.env.ASSESSMENT_MONGO_URI || 'mongodb://127.0.0.1:27017/assessment_db',
       JWT_SECRET: process.env.JWT_SECRET || 'local-development-secret-change-me',
+      SERVICE_REQUEST_TIMEOUT_MS: process.env.SERVICE_REQUEST_TIMEOUT_MS || '5000',
       API_GATEWAY_URL: 'http://localhost:8000'
     },
     stdio: ['ignore', 'pipe', 'pipe']

@@ -341,22 +341,31 @@ const requireRole = (...roles) => (req, res, next) => {
 
 // ─── HEALTH & METRICS ROUTES ─────────────────────────────────────────────────
 app.get(['/api/health', '/health'], async (req, res) => {
-    const list = await getInternships();
-    const applications = mongoReady ? await Application.countDocuments() : 0;
-    const notifications = mongoReady ? await Notification.countDocuments() : 0;
-    res.json({
-        service: 'nexusevent-vercel-serverless',
-        status: 'ok',
-        storage: {
-            auth: pgReady ? 'postgres' : 'memory',
-            internships: mongoReady ? 'mongodb' : 'memory'
-        },
-        counts: {
-            internships: list.length,
-            applications,
-            notifications
-        }
-    });
+    const storage = {
+        auth: pgReady ? 'postgres' : 'unavailable',
+        mongo: mongoReady && mongoose.connection.readyState === 1 ? 'mongodb' : 'unavailable'
+    };
+    if (!pgReady || storage.mongo === 'unavailable') {
+        return res.status(503).json({ service: 'skillbridge-unified-api', status: 'degraded', storage });
+    }
+
+    try {
+        await pool.query('SELECT 1');
+        const [list, applications, notifications] = await Promise.all([
+            getInternships(),
+            Application.countDocuments(),
+            Notification.countDocuments()
+        ]);
+        return res.json({
+            service: 'skillbridge-unified-api',
+            status: 'ok',
+            storage,
+            counts: { internships: list.length, applications, notifications }
+        });
+    } catch (error) {
+        console.error('Unified API health check failed:', error.message);
+        return res.status(503).json({ service: 'skillbridge-unified-api', status: 'degraded', storage });
+    }
 });
 
 app.get(['/api/metrics', '/metrics'], async (req, res) => {
