@@ -133,6 +133,24 @@ services:
       - event-service
     command: sh -c "cd /app/services/matching-service && npm install && npm start"
 
+  assessment-service:
+    image: node:20-alpine
+    container_name: assessment-service
+    working_dir: /app/services/assessment-service
+    volumes:
+      - ../:/app
+    environment:
+      - PORT=5009
+      - ASSESSMENT_MONGO_URI=mongodb://mongo:27017/assessment_db
+      - JWT_SECRET=supersecret
+      - EVENT_SERVICE_URL=http://event-service:5002
+      - BOOKING_SERVICE_URL=http://booking-service:5003
+    depends_on:
+      - mongo
+      - event-service
+      - booking-service
+    command: sh -c "cd /app/services/assessment-service && npm install && npm start"
+
   api-gateway:
     image: node:20-alpine
     container_name: api-gateway
@@ -151,6 +169,7 @@ services:
       - ANALYTICS_SERVICE_URL=http://analytics-service:5006
       - CV_SERVICE_URL=http://cv-service:5007
       - MATCHING_SERVICE_URL=http://matching-service:5008
+      - ASSESSMENT_SERVICE_URL=http://assessment-service:5009
       - CORS_ORIGIN=http://localhost:5173
     depends_on:
       - auth-service
@@ -161,6 +180,7 @@ services:
       - analytics-service
       - cv-service
       - matching-service
+      - assessment-service
     command: sh -c "cd /app/api-gateway && npm install && node index.js"
 
   analytics-service:
