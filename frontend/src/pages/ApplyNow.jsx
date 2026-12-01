@@ -181,6 +181,18 @@ const ApplyNow = ({ onOpenAuth }) => {
       setSubmitting(true);
       setErrorMessage('');
 
+      let applicationCvFileId = cvFileId;
+      if (!applicationCvFileId) {
+        const upload = await axios.post(
+          `${API_BASE}/profiles/me/cv`,
+          { fileName: cvName, fileData: cvBase64 },
+          authHeader()
+        );
+        applicationCvFileId = upload.data.cvId;
+        if (!applicationCvFileId) throw new Error('CV upload did not return a file ID');
+        setCvFileId(applicationCvFileId);
+      }
+
       await axios.post(
         `${API_BASE}/bookings`,
         {
@@ -198,8 +210,8 @@ const ApplyNow = ({ onOpenAuth }) => {
             experience: form.experience.trim(),
             coverLetter: form.coverLetter.trim(),
             cvName,
-            cvFileId,
-            cvData: cvFileId ? '' : cvBase64
+            cvFileId: applicationCvFileId,
+            cvData: ''
           }
         },
         authHeader()
@@ -534,7 +546,7 @@ const ApplyNow = ({ onOpenAuth }) => {
                       <div className="relative border-2 border-dashed border-slate-200 hover:border-indigo-400 rounded-2xl p-6 text-center bg-slate-50/50 transition-all group">
                         <input
                           type="file"
-                          accept=".pdf,.doc,.docx"
+                          accept="application/pdf,.pdf"
                           onChange={handleFileUpload}
                           className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
                         />
@@ -550,7 +562,7 @@ const ApplyNow = ({ onOpenAuth }) => {
                           ) : (
                             <div>
                               <p className="font-bold text-slate-700 text-sm mb-1">Click to upload or drag & drop</p>
-                              <p className="text-xs text-slate-400">PDF, DOC, DOCX (Max 5MB)</p>
+                              <p className="text-xs text-slate-400">PDF only (Max 5MB)</p>
                             </div>
                           )}
                         </div>
@@ -656,7 +668,7 @@ const ApplyNow = ({ onOpenAuth }) => {
                         <div>
                           <h4 className="font-bold text-emerald-900 text-base">Free Application — No Candidate Payment</h4>
                           <p className="text-emerald-700 text-sm mt-0.5">
-                            Applications are not charged. Your CV is sent as application metadata only and is not treated as a payment record.
+                            Applications are not charged. Your privately stored CV is linked to this application.
                           </p>
                         </div>
                     </div>
