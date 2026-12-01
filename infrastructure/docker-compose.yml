@@ -118,6 +118,21 @@ services:
       - mongo
     command: sh -c "cd /app/services/cv-service && npm install && npm start"
 
+  matching-service:
+    image: node:20-alpine
+    container_name: matching-service
+    working_dir: /app/services/matching-service
+    volumes:
+      - ../:/app
+    environment:
+      - PORT=5008
+      - MONGO_URI=mongodb://mongo:27017/matching_db
+      - EVENT_SERVICE_URL=http://event-service:5002
+    depends_on:
+      - mongo
+      - event-service
+    command: sh -c "cd /app/services/matching-service && npm install && npm start"
+
   api-gateway:
     image: node:20-alpine
     container_name: api-gateway
@@ -135,6 +150,7 @@ services:
       - NOTIFICATION_SERVICE_URL=http://notification-service:5005
       - ANALYTICS_SERVICE_URL=http://analytics-service:5006
       - CV_SERVICE_URL=http://cv-service:5007
+      - MATCHING_SERVICE_URL=http://matching-service:5008
       - CORS_ORIGIN=http://localhost:5173
     depends_on:
       - auth-service
@@ -144,6 +160,7 @@ services:
       - notification-service
       - analytics-service
       - cv-service
+      - matching-service
     command: sh -c "cd /app/api-gateway && npm install && node index.js"
 
   analytics-service:
