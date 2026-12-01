@@ -10,6 +10,7 @@ const SERVICES = [
   { name: 'analytics-service', script: 'services/analytics-service/index.js', port: 5006, color: '\x1b[94m' },
   { name: 'cv-service', script: 'services/cv-service/index.js', port: 5007, color: '\x1b[95m' },
   { name: 'matching-service', script: 'services/matching-service/index.js', port: 5008, color: '\x1b[96m' },
+  { name: 'assessment-service', script: 'services/assessment-service/index.js', port: 5009, color: '\x1b[94m' },
   { name: 'api-gateway', script: 'api-gateway/index.js', port: 8000, color: '\x1b[96m' },
   {
     name: 'frontend',
@@ -76,6 +77,7 @@ SERVICES.forEach(svc => {
       DB_HOST: process.env.DB_HOST || 'localhost',
       DB_PORT: process.env.DB_PORT || '5432',
       MONGO_URI: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/event_db',
+      ASSESSMENT_MONGO_URI: process.env.ASSESSMENT_MONGO_URI || 'mongodb://127.0.0.1:27017/assessment_db',
       JWT_SECRET: process.env.JWT_SECRET || 'local-development-secret-change-me',
       API_GATEWAY_URL: 'http://localhost:8000'
     },
