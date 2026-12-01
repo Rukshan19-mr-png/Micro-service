@@ -47,7 +47,12 @@ function requireCandidateId(req, res) {
 }
 
 app.get('/health', (req, res) => {
-    res.json({ service: 'cv-service', status: 'ok', storage: mongoose.connection.readyState === 1 ? 'mongodb-gridfs' : 'unavailable' });
+    const ready = mongoose.connection.readyState === 1;
+    res.status(ready ? 200 : 503).json({
+        service: 'cv-service',
+        status: ready ? 'ok' : 'down',
+        storage: ready ? 'mongodb-gridfs' : 'unavailable'
+    });
 });
 
 app.post('/profiles/me/cv', async (req, res) => {

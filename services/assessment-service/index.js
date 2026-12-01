@@ -23,6 +23,10 @@ const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) throw new Error('JWT_SECRET is required');
 const EVENT_SERVICE_URL = process.env.EVENT_SERVICE_URL || 'http://localhost:5002';
 const BOOKING_SERVICE_URL = process.env.BOOKING_SERVICE_URL || 'http://localhost:5003';
+const configuredTimeout = Number(process.env.SERVICE_REQUEST_TIMEOUT_MS);
+const SERVICE_REQUEST_TIMEOUT_MS = Number.isInteger(configuredTimeout) && configuredTimeout > 0
+    ? configuredTimeout
+    : 5000;
 
 const questionSchema = new mongoose.Schema({
     type: { type: String, enum: ['multiple_choice', 'output_prediction', 'structured_sql'], required: true },
@@ -146,13 +150,13 @@ app.post('/assessments', authenticate, requireRole('company'), async (req, res) 
     if (validationError) return res.status(400).json({ error: validationError });
 
     try {
-        const internshipResponse = await axios.get(`${EVENT_SERVICE_URL}/internships/${internshipId}`, { timeout: 5000 });
+        const internshipResponse = await axios.get(`${EVENT_SERVICE_URL}/internships/${internshipId}`, { timeout: SERVICE_REQUEST_TIMEOUT_MS });
         if (!ownsInternship(internshipResponse.data, companyId)) {
             return res.status(404).json({ error: 'Internship not found' });
         }
         const applicationsResponse = await axios.get(`${BOOKING_SERVICE_URL}/bookings`, {
             params: { eventId: internshipId },
-            timeout: 5000
+            timeout: SERVICE_REQUEST_TIMEOUT_MS
         });
         const candidateIds = [...new Set(applicationsResponse.data
             .map((application) => Number(application.userId))

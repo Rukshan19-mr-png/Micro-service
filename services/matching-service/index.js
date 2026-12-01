@@ -18,6 +18,10 @@ app.use(express.json({ limit: '1mb' }));
 const PORT = process.env.PORT || 5008;
 const MONGO_URI = process.env.MATCHING_MONGO_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/matching_db';
 const EVENT_SERVICE_URL = process.env.EVENT_SERVICE_URL || 'http://localhost:5002';
+const configuredTimeout = Number(process.env.SERVICE_REQUEST_TIMEOUT_MS);
+const SERVICE_REQUEST_TIMEOUT_MS = Number.isInteger(configuredTimeout) && configuredTimeout > 0
+    ? configuredTimeout
+    : 5000;
 
 const matchSchema = new mongoose.Schema({
     candidateId: { type: Number, required: true, index: true },
@@ -86,7 +90,7 @@ app.post('/matches', async (req, res) => {
     }
 
     try {
-        const response = await axios.get(`${EVENT_SERVICE_URL}/internships/${internshipId}`, { timeout: 5000 });
+        const response = await axios.get(`${EVENT_SERVICE_URL}/internships/${internshipId}`, { timeout: SERVICE_REQUEST_TIMEOUT_MS });
         const internship = response.data;
         const requiredSkills = Array.isArray(internship.requiredSkills)
             ? internship.requiredSkills
@@ -192,7 +196,7 @@ app.post('/roadmaps', async (req, res) => {
         let sourceSkills = requiredSkills;
         const normalizedInternshipId = fromInternship ? Number(internshipId) : null;
         if (fromInternship) {
-            const response = await axios.get(`${EVENT_SERVICE_URL}/internships/${normalizedInternshipId}`, { timeout: 5000 });
+            const response = await axios.get(`${EVENT_SERVICE_URL}/internships/${normalizedInternshipId}`, { timeout: SERVICE_REQUEST_TIMEOUT_MS });
             const internship = response.data;
             sourceRole = String(internship.title || `Internship ${normalizedInternshipId}`).slice(0, 120);
             sourceSkills = Array.isArray(internship.requiredSkills)

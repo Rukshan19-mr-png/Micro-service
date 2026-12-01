@@ -5,6 +5,10 @@ const app = express();
 app.use(express.json());
 
 const PORT = process.env.PORT || 5003;
+const configuredTimeout = Number(process.env.SERVICE_REQUEST_TIMEOUT_MS);
+axios.defaults.timeout = Number.isInteger(configuredTimeout) && configuredTimeout > 0
+    ? configuredTimeout
+    : 5000;
 const MONGO_URI = process.env.BOOKING_MONGO_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/booking_db';
 const Application = mongoose.models.Application || mongoose.model('Application', new mongoose.Schema({
     id: { type: Number, required: true, unique: true },
@@ -183,7 +187,7 @@ app.post('/bookings', async (req, res) => {
         };
         await Application.create(application);
 
-        // Step 5: Send notification (non-critical, fire-and-forget)
+        // Step 5: Send a best-effort notification over synchronous HTTP.
         try {
             await axios.post(`${SERVICES.notifications}/notifications/send`, {
                 userId,

@@ -68,5 +68,9 @@ const initDb = async (seedData = []) => {
     }
 };
 
-module.exports = { Internship, initDb, isReady: () => ready };
+module.exports = {
+    Internship,
+    initDb,
+    isReady: () => ready && mongoose.connection.readyState === 1
+};
 

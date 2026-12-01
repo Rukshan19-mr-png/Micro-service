@@ -66,12 +66,13 @@ async function findUserByEmail(email) {
     throw unavailable;
 }
 
-app.get('/health', (req, res) => {
-    res.json({
-        service: 'auth-service',
-        status: 'ok',
-        storage: db.isReady() ? 'postgres' : 'unavailable'
-    });
+app.get('/health', async (req, res) => {
+    try {
+        await db.query('SELECT 1');
+        return res.json({ service: 'auth-service', status: 'ok', storage: 'postgres' });
+    } catch {
+        return res.status(503).json({ service: 'auth-service', status: 'down', storage: 'unavailable' });
+    }
 });
 
 // Register

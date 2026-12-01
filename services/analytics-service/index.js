@@ -4,6 +4,10 @@ const app = express();
 app.use(express.json());
 
 const PORT = process.env.PORT || 5006;
+const configuredTimeout = Number(process.env.SERVICE_REQUEST_TIMEOUT_MS);
+axios.defaults.timeout = Number.isInteger(configuredTimeout) && configuredTimeout > 0
+  ? configuredTimeout
+  : 5000;
 const SERVICES = {
   internships: process.env.EVENT_SERVICE_URL || 'http://localhost:5002',
   applications: process.env.BOOKING_SERVICE_URL || 'http://localhost:5003',
