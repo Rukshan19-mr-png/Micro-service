@@ -5,6 +5,26 @@ const mongoose = require('mongoose');
 const pdfParse = require('pdf-parse');
 const { validatePdfPayload, extractSuggestedData } = require('../services/cv-service/helpers');
 const { calculateMatch } = require('../services/matching-service/matching');
+const {
+    AssessmentError,
+    assertAttemptInProgress,
+    assertCandidateInvited,
+    assertDeadlineOpen,
+    deadlineHasPassed,
+    ownsInternship,
+    prepareSubmission,
+    safeQuestions,
+    validateAssessmentDraft
+} = require('../services/assessment-service/assessment');
+const {
+    buildLearningTasks,
+    findMissingSkills,
+    findOwnedRoadmap,
+    serializeRoadmap,
+    updateTask,
+    validateSkillRequirements,
+    validateTargetRole
+} = require('../services/matching-service/roadmap');
 const { Pool } = require('pg');
 
 const app = express();
@@ -94,6 +114,7 @@ async function findUserByEmail(email) {
 // ─── MONGODB INTERNSHIP STORAGE ──────────────────────────────────────────────
 const internshipSchema = new mongoose.Schema({
     id: { type: Number, unique: true, required: true },
+    postedBy: { type: Number, default: null, index: true },
     title: { type: String, required: true },
     company: { type: String, required: true },
     category: { type: String, required: true },
@@ -234,6 +255,65 @@ const MatchResult = mongoose.models.MatchResult || mongoose.model('MatchResult',
     algorithmVersion: { type: String, required: true },
     generatedAt: { type: Date, default: Date.now }
 }, { timestamps: true }));
+
+const roadmapTaskSchema = new mongoose.Schema({
+    order: { type: Number, required: true },
+    skill: { type: String, required: true },
+    title: { type: String, required: true, maxlength: 160 },
+    description: { type: String, required: true, maxlength: 2000 },
+    projectSuggestion: { type: String, default: '', maxlength: 1000 },
+    status: { type: String, enum: ['not_started', 'in_progress', 'completed'], default: 'not_started' },
+    completedAt: { type: Date, default: null }
+});
+
+const LearningRoadmap = mongoose.models.LearningRoadmap || mongoose.model('LearningRoadmap', new mongoose.Schema({
+    candidateId: { type: Number, required: true, index: true },
+    sourceType: { type: String, enum: ['internship', 'target_role'], required: true },
+    internshipId: { type: Number, default: null },
+    targetRole: { type: String, required: true, maxlength: 120 },
+    requiredSkills: { type: [String], default: [] },
+    missingSkills: { type: [String], default: [] },
+    tasks: { type: [roadmapTaskSchema], default: [] }
+}, { timestamps: true }));
+
+const assessmentQuestionSchema = new mongoose.Schema({
+    type: { type: String, enum: ['multiple_choice', 'output_prediction', 'structured_sql'], required: true },
+    prompt: { type: String, required: true, maxlength: 2000 },
+    options: { type: [String], default: [] },
+    correctOptionIndex: { type: Number, default: null },
+    acceptedAnswers: { type: [String], default: [] },
+    points: { type: Number, required: true, min: 1, max: 100 }
+});
+
+const Assessment = mongoose.models.Assessment || mongoose.model('Assessment', new mongoose.Schema({
+    companyId: { type: Number, required: true, index: true },
+    internshipId: { type: Number, required: true },
+    candidateIds: { type: [Number], required: true, index: true },
+    title: { type: String, required: true, maxlength: 120 },
+    description: { type: String, default: '', maxlength: 2000 },
+    deadlineAt: { type: Date, required: true },
+    questions: { type: [assessmentQuestionSchema], required: true }
+}, { timestamps: true }));
+
+const AssessmentAttempt = mongoose.models.AssessmentAttempt || mongoose.model('AssessmentAttempt', new mongoose.Schema({
+    assessmentId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+    candidateId: { type: Number, required: true, index: true },
+    status: { type: String, enum: ['in_progress', 'submitted', 'expired'], default: 'in_progress' },
+    startedAt: { type: Date, default: Date.now },
+    deadlineAt: { type: Date, required: true },
+    submittedAt: { type: Date, default: null },
+    answers: [{ questionId: mongoose.Schema.Types.ObjectId, answer: String }],
+    score: { type: Number, default: null },
+    maxScore: { type: Number, default: null },
+    questionResults: [{
+        questionId: mongoose.Schema.Types.ObjectId,
+        correct: Boolean,
+        earnedPoints: Number,
+        maxPoints: Number
+    }]
+}, { timestamps: true }));
+
+AssessmentAttempt.schema.index({ assessmentId: 1, candidateId: 1 }, { unique: true });
 
 // ─── MIDDLEWARE ──────────────────────────────────────────────────────────────
 const authenticate = (req, res, next) => {
@@ -593,6 +673,325 @@ app.get(['/api/matches/me', '/matches/me'], authenticate, requireRole('candidate
     })));
 });
 
+app.get(['/api/roadmaps/me', '/roadmaps/me'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Learning roadmap storage unavailable' });
+    const roadmaps = await LearningRoadmap.find({ candidateId: req.user.userId }).sort({ createdAt: -1 }).lean();
+    res.json(roadmaps.map(serializeRoadmap));
+});
+
+app.post(['/api/roadmaps', '/roadmaps'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Learning roadmap storage unavailable' });
+    const profile = await CandidateProfile.findOne({ candidateId: req.user.userId }).lean();
+    if (!profile?.confirmedAt) {
+        return res.status(409).json({ error: 'Confirm your career profile skills before creating a personalized roadmap' });
+    }
+
+    const { internshipId, targetRole, requiredSkills } = req.body;
+    const fromInternship = internshipId !== undefined && internshipId !== null;
+    if (fromInternship && (!Number.isInteger(Number(internshipId)) || Number(internshipId) < 1)) {
+        return res.status(400).json({ error: 'A valid internshipId is required' });
+    }
+    if (!fromInternship && !validateTargetRole(targetRole)) {
+        return res.status(400).json({ error: 'A target role between 1 and 120 characters is required' });
+    }
+    if (!fromInternship && !validateSkillRequirements(requiredSkills, { allowEmpty: false })) {
+        return res.status(400).json({ error: 'A target role must include 1 to 50 required skills, each no longer than 100 characters' });
+    }
+
+    let sourceRole = fromInternship ? '' : targetRole.trim();
+    let sourceSkills = requiredSkills;
+    const normalizedInternshipId = fromInternship ? Number(internshipId) : null;
+    if (fromInternship) {
+        const internship = await findInternship(normalizedInternshipId);
+        if (!internship) return res.status(404).json({ error: 'Internship not found' });
+        sourceRole = String(internship.title || `Internship ${normalizedInternshipId}`).slice(0, 120);
+        sourceSkills = Array.isArray(internship.requiredSkills)
+            ? internship.requiredSkills
+            : (Array.isArray(internship.skills) ? internship.skills : []);
+        if (sourceSkills.every((skill) => typeof skill === 'string')) {
+            sourceSkills = sourceSkills.filter((skill) => skill.trim());
+        }
+    }
+    if (!validateSkillRequirements(sourceSkills)) {
+        return res.status(422).json({ error: 'Role requirements exceed roadmap limits' });
+    }
+
+    const missingSkills = findMissingSkills(sourceSkills, profile.skills || []);
+    const saved = await LearningRoadmap.create({
+        candidateId: req.user.userId,
+        sourceType: fromInternship ? 'internship' : 'target_role',
+        internshipId: normalizedInternshipId,
+        targetRole: sourceRole,
+        requiredSkills: sourceSkills,
+        missingSkills,
+        tasks: buildLearningTasks(missingSkills)
+    });
+    res.status(201).json(serializeRoadmap(saved));
+});
+
+app.patch([
+    '/api/roadmaps/:roadmapId/tasks/:taskId',
+    '/roadmaps/:roadmapId/tasks/:taskId'
+], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Learning roadmap storage unavailable' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.roadmapId) || !mongoose.Types.ObjectId.isValid(req.params.taskId)) {
+        return res.status(404).json({ error: 'Roadmap task not found' });
+    }
+    const roadmap = await findOwnedRoadmap(LearningRoadmap, req.user.userId, req.params.roadmapId);
+    if (!roadmap) return res.status(404).json({ error: 'Roadmap task not found' });
+    const task = roadmap.tasks.id(req.params.taskId);
+    if (!task) return res.status(404).json({ error: 'Roadmap task not found' });
+    try {
+        updateTask(task, req.body.changes);
+    } catch (error) {
+        return res.status(400).json({ error: error.message });
+    }
+    await roadmap.save();
+    res.json(serializeRoadmap(roadmap));
+});
+
+const toCandidateAssessment = (assessment) => ({
+    id: String(assessment._id),
+    title: assessment.title,
+    description: assessment.description,
+    deadlineAt: assessment.deadlineAt,
+    questions: safeQuestions(assessment.questions)
+});
+
+const toCandidateAttempt = (attempt, assessment) => ({
+    id: String(attempt._id),
+    status: attempt.status,
+    startedAt: attempt.startedAt,
+    deadlineAt: attempt.deadlineAt,
+    submittedAt: attempt.submittedAt,
+    score: attempt.score,
+    maxScore: attempt.maxScore,
+    questionResults: attempt.questionResults,
+    assessment: toCandidateAssessment(assessment)
+});
+
+app.get(['/api/company/internships', '/company/internships'], authenticate, requireRole('company'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Internship storage unavailable' });
+    const internships = await getInternships();
+    res.json(internships.filter((internship) => ownsInternship(internship, req.user.userId)));
+});
+
+app.post(['/api/assessments', '/assessments'], authenticate, requireRole('company'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Assessment storage unavailable' });
+    const body = req.body || {};
+    const internshipId = Number(body.internshipId);
+    if (!Number.isInteger(internshipId) || internshipId < 1) {
+        return res.status(400).json({ error: 'A valid internshipId is required' });
+    }
+    const internship = await findInternship(internshipId);
+    if (!ownsInternship(internship, req.user.userId)) return res.status(404).json({ error: 'Internship not found' });
+    const validationError = validateAssessmentDraft(body);
+    if (validationError) return res.status(400).json({ error: validationError });
+
+    const applications = await Application.find({ eventId: internshipId }).select('userId').lean();
+    const candidateIds = [...new Set(applications
+        .map((application) => Number(application.userId))
+        .filter((candidateId) => Number.isInteger(candidateId) && candidateId > 0))];
+    if (candidateIds.length === 0 || candidateIds.length > 500) {
+        return res.status(400).json({ error: 'An assessment can only be sent to 1 to 500 candidates who applied to this internship' });
+    }
+
+    const assessment = await Assessment.create({
+        companyId: req.user.userId,
+        internshipId,
+        candidateIds,
+        title: body.title.trim(),
+        description: body.description.trim(),
+        deadlineAt: new Date(body.deadlineAt),
+        questions: body.questions
+    });
+    res.status(201).json({
+        id: String(assessment._id),
+        title: assessment.title,
+        internshipId: assessment.internshipId,
+        deadlineAt: assessment.deadlineAt,
+        invitedCandidates: assessment.candidateIds.length,
+        questionCount: assessment.questions.length
+    });
+});
+
+app.get(['/api/assessments/company', '/assessments/company'], authenticate, requireRole('company'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Assessment storage unavailable' });
+    const assessments = await Assessment.find({ companyId: req.user.userId }).sort({ createdAt: -1 }).lean();
+    const attempts = assessments.length
+        ? await AssessmentAttempt.find({ assessmentId: { $in: assessments.map((assessment) => assessment._id) } }).lean()
+        : [];
+    const attemptsByAssessment = new Map();
+    for (const attempt of attempts) {
+        const key = String(attempt.assessmentId);
+        attemptsByAssessment.set(key, [...(attemptsByAssessment.get(key) || []), attempt]);
+    }
+    res.json(assessments.map((assessment) => ({
+        id: String(assessment._id),
+        internshipId: assessment.internshipId,
+        title: assessment.title,
+        deadlineAt: assessment.deadlineAt,
+        invitedCandidates: assessment.candidateIds.length,
+        submissions: (attemptsByAssessment.get(String(assessment._id)) || []).map((attempt) => ({
+            candidateId: attempt.candidateId,
+            status: attempt.status,
+            score: attempt.score,
+            maxScore: attempt.maxScore,
+            submittedAt: attempt.submittedAt
+        }))
+    })));
+});
+
+app.get(['/api/assessments/me', '/assessments/me'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Assessment storage unavailable' });
+    const candidateId = req.user.userId;
+    const assessments = await Assessment.find({ candidateIds: candidateId }).sort({ createdAt: -1 }).lean();
+    const attempts = assessments.length
+        ? await AssessmentAttempt.find({
+            candidateId,
+            assessmentId: { $in: assessments.map((assessment) => assessment._id) }
+        }).lean()
+        : [];
+    const attemptsByAssessment = new Map(attempts.map((attempt) => [String(attempt.assessmentId), attempt]));
+    const now = new Date();
+    const results = await Promise.all(assessments.map(async (assessment) => {
+        const attempt = attemptsByAssessment.get(String(assessment._id));
+        let status = attempt?.status || (deadlineHasPassed(assessment.deadlineAt, now) ? 'expired' : 'invited');
+        if (attempt?.status === 'in_progress'
+            && (deadlineHasPassed(attempt.deadlineAt, now) || deadlineHasPassed(assessment.deadlineAt, now))) {
+            await AssessmentAttempt.updateOne({ _id: attempt._id, status: 'in_progress' }, { $set: { status: 'expired' } });
+            status = 'expired';
+        }
+        return {
+            id: String(assessment._id),
+            title: assessment.title,
+            description: assessment.description,
+            deadlineAt: assessment.deadlineAt,
+            status,
+            score: attempt?.score ?? null,
+            maxScore: attempt?.maxScore ?? null
+        };
+    }));
+    res.json(results);
+});
+
+app.post(['/api/assessments/:assessmentId/attempts', '/assessments/:assessmentId/attempts'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Assessment storage unavailable' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.assessmentId)) return res.status(404).json({ error: 'Assessment invitation not found' });
+    const assessment = await Assessment.findById(req.params.assessmentId);
+    try {
+        assertCandidateInvited(assessment, req.user.userId);
+        await AssessmentAttempt.init();
+        let attempt = await AssessmentAttempt.findOne({ assessmentId: assessment._id, candidateId: req.user.userId });
+        if (attempt?.status === 'in_progress'
+            && (deadlineHasPassed(attempt.deadlineAt) || deadlineHasPassed(assessment.deadlineAt))) {
+            await AssessmentAttempt.updateOne({ _id: attempt._id, status: 'in_progress' }, { $set: { status: 'expired' } });
+            throw new AssessmentError('Assessment deadline has passed', 410);
+        }
+        assertDeadlineOpen(assessment.deadlineAt);
+        if (attempt) {
+            assertAttemptInProgress(attempt);
+            return res.json(toCandidateAttempt(attempt, assessment));
+        }
+        try {
+            attempt = await AssessmentAttempt.create({
+                assessmentId: assessment._id,
+                candidateId: req.user.userId,
+                deadlineAt: assessment.deadlineAt
+            });
+        } catch (error) {
+            if (error.code !== 11000) throw error;
+            attempt = await AssessmentAttempt.findOne({ assessmentId: assessment._id, candidateId: req.user.userId });
+            assertAttemptInProgress(attempt);
+        }
+        res.status(201).json(toCandidateAttempt(attempt, assessment));
+    } catch (error) {
+        if (error instanceof AssessmentError) return res.status(error.status).json({ error: error.message });
+        throw error;
+    }
+});
+
+app.get(['/api/assessments/:assessmentId/attempt', '/assessments/:assessmentId/attempt'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Assessment storage unavailable' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.assessmentId)) return res.status(404).json({ error: 'Assessment invitation not found' });
+    const assessment = await Assessment.findById(req.params.assessmentId);
+    try {
+        assertCandidateInvited(assessment, req.user.userId);
+        const attempt = await AssessmentAttempt.findOne({ assessmentId: assessment._id, candidateId: req.user.userId });
+        if (!attempt) return res.status(404).json({ error: 'Assessment attempt not found' });
+        if (attempt.status === 'in_progress'
+            && (deadlineHasPassed(attempt.deadlineAt) || deadlineHasPassed(assessment.deadlineAt))) {
+            await AssessmentAttempt.updateOne({ _id: attempt._id, status: 'in_progress' }, { $set: { status: 'expired' } });
+            throw new AssessmentError('Assessment deadline has passed', 410);
+        }
+        res.json(toCandidateAttempt(attempt, assessment));
+    } catch (error) {
+        if (error instanceof AssessmentError) return res.status(error.status).json({ error: error.message });
+        throw error;
+    }
+});
+
+app.post(['/api/assessments/:assessmentId/submit', '/assessments/:assessmentId/submit'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Assessment storage unavailable' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.assessmentId)) return res.status(404).json({ error: 'Assessment invitation not found' });
+    const assessment = await Assessment.findById(req.params.assessmentId);
+    const now = new Date();
+    let attempt;
+    try {
+        assertCandidateInvited(assessment, req.user.userId);
+        attempt = await AssessmentAttempt.findOne({ assessmentId: assessment._id, candidateId: req.user.userId });
+        const result = prepareSubmission(assessment, attempt, req.user.userId, (req.body || {}).answers, now);
+        const submitted = await AssessmentAttempt.findOneAndUpdate(
+            {
+                _id: attempt._id,
+                assessmentId: assessment._id,
+                candidateId: req.user.userId,
+                status: 'in_progress',
+                deadlineAt: { $gte: now }
+            },
+            { $set: {
+                status: 'submitted',
+                submittedAt: now,
+                answers: result.answers,
+                score: result.score,
+                maxScore: result.maxScore,
+                questionResults: result.questionResults
+            } },
+            { new: true }
+        );
+        if (!submitted) {
+            const latestAttempt = await AssessmentAttempt.findOne({ assessmentId: assessment._id, candidateId: req.user.userId });
+            if (latestAttempt?.status === 'in_progress' && deadlineHasPassed(latestAttempt.deadlineAt, now)) {
+                await AssessmentAttempt.updateOne(
+                    { _id: latestAttempt._id, status: 'in_progress' },
+                    { $set: { status: 'expired' } }
+                );
+                throw new AssessmentError('Assessment deadline has passed', 410);
+            }
+            throw new AssessmentError('This attempt has already been submitted or expired', 409);
+        }
+        res.json({
+            id: String(submitted._id),
+            status: submitted.status,
+            submittedAt: submitted.submittedAt,
+            score: submitted.score,
+            maxScore: submitted.maxScore,
+            questionResults: submitted.questionResults
+        });
+    } catch (error) {
+        if (error instanceof AssessmentError) {
+            if (error.status === 410 && attempt?.status === 'in_progress') {
+                await AssessmentAttempt.updateOne(
+                    { _id: attempt._id, status: 'in_progress' },
+                    { $set: { status: 'expired' } }
+                );
+            }
+            return res.status(error.status).json({ error: error.message });
+        }
+        throw error;
+    }
+});
+
 // ─── INTERNSHIP ROUTES ───────────────────────────────────────────────────────
 app.get(['/api/internships', '/internships', '/api/events'], async (req, res) => {
     const { category, search, workMode, applicantOrigin } = req.query;
@@ -648,6 +1047,7 @@ app.post(['/api/internships', '/internships'], authenticate, requireRole('compan
 
     const newInternship = {
         id: newId,
+        postedBy: req.user.userId,
         title,
         company,
         category,
