@@ -67,7 +67,7 @@ All inter-service arrows above are synchronous HTTP calls. There is no message b
 | CV | Candidate profile, CV metadata and private GridFS files in MongoDB `cv_db` | None |
 | Matching | Deterministic match results and learning roadmaps in MongoDB `matching_db` | Event |
 | Assessment | Assessments and candidate attempts/results in MongoDB `assessment_db` | Event and Booking |
-| Analytics | No owned datastore | Event, Booking, Notification |
+| Analytics | No owned datastore | Event, Booking |
 | Gateway | No owned datastore | Auth and the routed service for each request |
 
 Compose uses one MongoDB server and one PostgreSQL server. Mongo databases are logically separated, but share server availability and local credentials. The local MongoDB container has no authentication enabled. The unified APIs described below use one Mongo database URI for multiple model collections rather than one database per service.
@@ -103,6 +103,8 @@ The browser uses `/api`. In Compose, Vite proxies that prefix to the Gateway con
 - MongoDB services use a 3000 ms server-selection timeout; the unified API uses 2000 ms. PostgreSQL uses the `pg` driver's defaults.
 - Compose health checks use each service's `/health`. The Gateway health endpoint aggregates downstream checks. Payment and Analytics health indicate process availability; the other service checks also inspect or query their storage.
 - Logging is basic stdout/stderr `console` output. There is no centralized logging, distributed tracing, structured request log format, or downstream request-ID propagation.
+- Public metrics contain aggregate counts only; notification messages and recipient IDs are excluded.
+- CORS allows only exact origins listed in `CORS_ORIGIN` (comma-separated); an unset value does not enable cross-origin browser access. Auth and upload routes still need an edge/WAF rate limit before production.
 
 ## Unified deployment paths
 
