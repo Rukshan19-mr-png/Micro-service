@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
 const pdfParse = require('pdf-parse');
 const { validatePdfPayload, extractSuggestedData } = require('../services/cv-service/helpers');
+const { calculateMatch } = require('../services/matching-service/matching');
 const { Pool } = require('pg');
 
 const app = express();
@@ -112,6 +113,8 @@ const internshipSchema = new mongoose.Schema({
     capacity: { type: Number, required: true },
     date: { type: String },
     skills: [String],
+    requiredSkills: [String],
+    preferredSkills: [String],
     description: { type: String, required: true },
     website: { type: String, default: '' },
     companyEmail: { type: String, default: '' },
@@ -216,6 +219,21 @@ const CandidateProfile = mongoose.models.CandidateProfile || mongoose.model('Can
     confirmedAt: { type: Date, default: null },
     updatedAt: { type: Date, default: Date.now }
 }, { strict: true }));
+
+const MatchResult = mongoose.models.MatchResult || mongoose.model('MatchResult', new mongoose.Schema({
+    candidateId: { type: Number, required: true, index: true },
+    internshipId: { type: Number, required: true },
+    internshipTitle: { type: String, default: '' },
+    company: { type: String, default: '' },
+    profileConfirmed: { type: Boolean, default: false },
+    score: { type: Number, default: null },
+    matchedRequiredSkills: [String],
+    missingRequiredSkills: [String],
+    matchedPreferredSkills: [String],
+    scoringExplanation: { type: String, required: true },
+    algorithmVersion: { type: String, required: true },
+    generatedAt: { type: Date, default: Date.now }
+}, { timestamps: true }));
 
 // ─── MIDDLEWARE ──────────────────────────────────────────────────────────────
 const authenticate = (req, res, next) => {
@@ -511,6 +529,70 @@ app.patch(['/api/profiles/me', '/profiles/me'], authenticate, requireRole('candi
     res.json(profile);
 });
 
+// ─── DETERMINISTIC MATCHING ROUTES ───────────────────────────────────────────
+app.post(['/api/matches', '/matches'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Matching storage unavailable' });
+    const internshipId = Number(req.body.internshipId);
+    if (!Number.isInteger(internshipId) || internshipId < 1) {
+        return res.status(400).json({ error: 'A valid internshipId is required' });
+    }
+
+    const internship = await findInternship(internshipId);
+    if (!internship) return res.status(404).json({ error: 'Internship not found' });
+    const profile = await CandidateProfile.findOne({ candidateId: req.user.userId }).lean();
+    const profileConfirmed = Boolean(profile?.confirmedAt);
+    const confirmedSkills = profileConfirmed && Array.isArray(profile.skills) ? profile.skills : [];
+    const requiredSkills = Array.isArray(internship.requiredSkills)
+        ? internship.requiredSkills
+        : (Array.isArray(internship.skills) ? internship.skills : []);
+    const preferredSkills = Array.isArray(internship.preferredSkills) ? internship.preferredSkills : [];
+    const result = calculateMatch(confirmedSkills, requiredSkills, preferredSkills, profileConfirmed);
+
+    const saved = await MatchResult.create({
+        candidateId: req.user.userId,
+        internshipId,
+        internshipTitle: internship.title || '',
+        company: internship.company || '',
+        profileConfirmed,
+        ...result
+    });
+    res.status(201).json({
+        id: String(saved._id),
+        candidateId: saved.candidateId,
+        internshipId: saved.internshipId,
+        internshipTitle: saved.internshipTitle,
+        company: saved.company,
+        profileConfirmed: saved.profileConfirmed,
+        score: saved.score,
+        matchedRequiredSkills: saved.matchedRequiredSkills,
+        missingRequiredSkills: saved.missingRequiredSkills,
+        matchedPreferredSkills: saved.matchedPreferredSkills,
+        scoringExplanation: saved.scoringExplanation,
+        algorithmVersion: saved.algorithmVersion,
+        generatedAt: saved.generatedAt
+    });
+});
+
+app.get(['/api/matches/me', '/matches/me'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Matching storage unavailable' });
+    const results = await MatchResult.find({ candidateId: req.user.userId }).sort({ generatedAt: -1 }).lean();
+    res.json(results.map((match) => ({
+        id: String(match._id),
+        candidateId: match.candidateId,
+        internshipId: match.internshipId,
+        internshipTitle: match.internshipTitle,
+        company: match.company,
+        profileConfirmed: match.profileConfirmed,
+        score: match.score,
+        matchedRequiredSkills: match.matchedRequiredSkills,
+        missingRequiredSkills: match.missingRequiredSkills,
+        matchedPreferredSkills: match.matchedPreferredSkills,
+        scoringExplanation: match.scoringExplanation,
+        algorithmVersion: match.algorithmVersion,
+        generatedAt: match.generatedAt
+    })));
+});
+
 // ─── INTERNSHIP ROUTES ───────────────────────────────────────────────────────
 app.get(['/api/internships', '/internships', '/api/events'], async (req, res) => {
     const { category, search, workMode, applicantOrigin } = req.query;
@@ -551,7 +633,7 @@ app.get(['/api/internships/:id', '/internships/:id', '/api/events/:id'], async (
 
 app.post(['/api/internships', '/internships'], authenticate, requireRole('company'), async (req, res) => {
     if (!mongoReady) return res.status(503).json({ error: 'Persistent internship storage unavailable' });
-    const { title, category, price, location, capacity, skills, description } = req.body;
+    const { title, category, price, location, capacity, skills, requiredSkills, preferredSkills, description } = req.body;
     const company = req.user.name;
     const website = req.user.website;
     const companyEmail = req.user.email;
@@ -575,6 +657,8 @@ app.post(['/api/internships', '/internships'], authenticate, requireRole('compan
         capacity: Number(capacity) || 5,
         date: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         skills: Array.isArray(skills) ? skills : (skills ? String(skills).split(',').map((s) => s.trim()) : []),
+        requiredSkills: Array.isArray(requiredSkills) ? requiredSkills : (Array.isArray(skills) ? skills : (skills ? String(skills).split(',').map((s) => s.trim()) : [])),
+        preferredSkills: Array.isArray(preferredSkills) ? preferredSkills : [],
         description,
         website,
         companyEmail,
