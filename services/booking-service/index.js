@@ -2,7 +2,7 @@ const express = require('express');
 const axios = require('axios');
 const mongoose = require('mongoose');
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '7mb' }));
 
 const PORT = process.env.PORT || 5003;
 const configuredTimeout = Number(process.env.SERVICE_REQUEST_TIMEOUT_MS);
