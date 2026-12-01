@@ -507,7 +507,7 @@ app.get('/internships/:id', async (req, res) => {
 
 // Post a new internship (Company role only)
 app.post('/internships', async (req, res) => {
-    const { title, category, price, location, capacity, skills, description, companyName, officialWebsite, officialEmail, officialPhone } = req.body;
+    const { title, category, price, location, capacity, skills, requiredSkills, preferredSkills, description, companyName, officialWebsite, officialEmail, officialPhone } = req.body;
     const company = companyName;
     const website = officialWebsite;
     const companyEmail = officialEmail;
@@ -531,6 +531,8 @@ app.post('/internships', async (req, res) => {
         capacity: Number(capacity) || 5,
         date: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         skills: Array.isArray(skills) ? skills : (skills ? String(skills).split(',').map(s => s.trim()) : []),
+        requiredSkills: Array.isArray(requiredSkills) ? requiredSkills : (Array.isArray(skills) ? skills : (skills ? String(skills).split(',').map(s => s.trim()) : [])),
+        preferredSkills: Array.isArray(preferredSkills) ? preferredSkills : [],
         description,
         website: website || '',
         companyEmail: companyEmail || '',
