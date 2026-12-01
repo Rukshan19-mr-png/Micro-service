@@ -1,62 +1,67 @@
-const SKILL_ALIASES = {
-  'node': 'node.js',
-  'nodejs': 'node.js',
-  'node js': 'node.js',
-  'reactjs': 'react',
-  'react.js': 'react',
-  'postgres': 'postgresql',
-  'postgres sql': 'postgresql',
-  'js': 'javascript',
-  'ts': 'typescript',
-  'golang': 'go',
-  'spring': 'spring boot',
-  'k8s': 'kubernetes',
-  'tailwind': 'tailwind css',
-  'mongo': 'mongodb'
-};
+const SKILL_ALIASES = Object.freeze({
+    'js': 'javascript',
+    'node': 'node.js',
+    'nodejs': 'node.js',
+    'node js': 'node.js',
+    'reactjs': 'react',
+    'react.js': 'react',
+    'ts': 'typescript',
+    'golang': 'go',
+    'postgres': 'postgresql',
+    'postgres sql': 'postgresql',
+    'mongo': 'mongodb',
+    'k8s': 'kubernetes',
+    'spring': 'spring boot',
+    'tailwind': 'tailwind css',
+    'tailwindcss': 'tailwind css',
+    'c sharp': 'c#',
+    'dotnet': '.net',
+    'dot net': '.net',
+    'html5': 'html',
+    'css3': 'css'
+});
 
-const normalizeSkill = (skill) => {
-  if (typeof skill !== 'string') return '';
-  const normalized = skill.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
-  return SKILL_ALIASES[normalized] || normalized;
-};
+function normalizeSkill(skill) {
+    if (typeof skill !== 'string') return '';
+    const key = skill.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+    return SKILL_ALIASES[key] || key;
+}
 
-const normalizeSkills = (skills) => {
-  if (!Array.isArray(skills)) return [];
-  return [...new Set(skills.map(normalizeSkill).filter(Boolean))];
-};
+function normalizeSkills(skills) {
+    if (!Array.isArray(skills)) return [];
+    return [...new Set(skills.map(normalizeSkill).filter(Boolean))];
+}
 
-const calculateMatch = (candidateSkills, requiredSkills, preferredSkills = []) => {
-  const candidate = normalizeSkills(candidateSkills);
-  const required = normalizeSkills(requiredSkills);
-  const preferred = normalizeSkills(preferredSkills);
-  const candidateSet = new Set(candidate);
+function calculateMatch(candidateSkills, requiredSkills, preferredSkills = [], profileConfirmed = true) {
+    const candidate = profileConfirmed ? normalizeSkills(candidateSkills) : [];
+    const required = normalizeSkills(requiredSkills);
+    const preferred = normalizeSkills(preferredSkills).filter((skill) => !required.includes(skill));
+    const candidateSet = new Set(candidate);
 
-  const matchedRequired = required.filter((skill) => candidateSet.has(skill));
-  const missingRequired = required.filter((skill) => !candidateSet.has(skill));
-  const preferredMatches = preferred.filter((skill) => candidateSet.has(skill));
+    const matchedRequiredSkills = required.filter((skill) => candidateSet.has(skill));
+    const missingRequiredSkills = profileConfirmed
+        ? required.filter((skill) => !candidateSet.has(skill))
+        : [];
+    const matchedPreferredSkills = preferred.filter((skill) => candidateSet.has(skill));
+    const score = !profileConfirmed || required.length === 0
+        ? null
+        : Math.round((matchedRequiredSkills.length / required.length) * 100);
 
-  const score = required.length === 0
-    ? 100
-    : Math.round((matchedRequired.length / required.length) * 100);
+    const scoringExplanation = !profileConfirmed
+        ? 'No confirmed candidate profile is available, so no candidate skills were counted. Save and confirm your profile to calculate a match. Missing skills are not assumed to be skills the candidate lacks.'
+        : required.length === 0
+        ? 'No match percentage is available because this internship lists no required skills. Preferred skills are shown separately; this result is not a hiring decision.'
+        : `${matchedRequiredSkills.length} of ${required.length} unique required skills were found in the candidate's confirmed profile (${score}%). `
+            + 'Missing skills are labeled not found in the confirmed profile; this is decision support, not an automatic rejection or hiring verdict.';
 
-  let explanation;
-  if (required.length === 0) {
-    explanation = 'The internship lists no required skills, so the required-skill score is 100%. Preferred skills are reported separately.';
-  } else {
-    explanation = `${matchedRequired.length} of ${required.length} required skills were found in the confirmed candidate profile.`
-      + ` Missing required skills: ${missingRequired.length ? missingRequired.join(', ') : 'none'}.`
-      + ` This is decision-support only, not an automatic rejection or hiring verdict.`;
-  }
-
-  return {
-    score,
-    matchedRequired,
-    missingRequired,
-    preferredMatches,
-    scoringExplanation: explanation,
-    algorithmVersion: 'skill-match-v1'
-  };
-};
+    return {
+        score,
+        matchedRequiredSkills,
+        missingRequiredSkills,
+        matchedPreferredSkills,
+        scoringExplanation,
+        algorithmVersion: 'skill-match-v1'
+    };
+}
 
 module.exports = { normalizeSkill, normalizeSkills, calculateMatch, SKILL_ALIASES };
