@@ -1,5 +1,6 @@
 const express = require('express');
 const axios = require('axios');
+const { ownsInternship } = require('../services/assessment-service/assessment');
 axios.defaults.timeout = 5000;
 const app = express();
 app.use(express.json({ limit: '6mb' }));
@@ -26,7 +27,8 @@ const SERVICES = {
     notifications: process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:5005',
     analytics: process.env.ANALYTICS_SERVICE_URL || 'http://localhost:5006',
     cv: process.env.CV_SERVICE_URL || 'http://localhost:5007',
-    matching: process.env.MATCHING_SERVICE_URL || 'http://localhost:5008'
+    matching: process.env.MATCHING_SERVICE_URL || 'http://localhost:5008',
+    assessments: process.env.ASSESSMENT_SERVICE_URL || 'http://localhost:5009'
 };
 
 const forwardError = (res, err, fallback) => {
@@ -112,6 +114,15 @@ app.get('/api/internships/:id', async (req, res) => {
     try {
         const response = await axios.get(`${SERVICES.internships}/internships/${req.params.id}`);
         res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Internship Service Error');
+    }
+});
+
+app.get('/api/company/internships', authenticate, requireRole('company'), async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.internships}/internships`);
+        res.json(response.data.filter((internship) => ownsInternship(internship, req.user.userId)));
     } catch (err) {
         forwardError(res, err, 'Internship Service Error');
     }
@@ -285,6 +296,120 @@ app.post('/api/matches', authenticate, requireRole('candidate'), async (req, res
         res.status(response.status).json(response.data);
     } catch (err) {
         forwardError(res, err, 'Matching Service Error');
+    }
+});
+
+// ─── Personalized Learning Roadmap Routes ────────────────────────────────────
+app.get('/api/roadmaps/me', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.matching}/roadmaps/me`, {
+            params: { candidateId: req.user.userId }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Learning Roadmap Service Error');
+    }
+});
+
+app.post('/api/roadmaps', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const profileResponse = await axios.get(`${SERVICES.cv}/profiles/me`, {
+            params: { userId: req.user.userId }
+        });
+        const profile = profileResponse.data || {};
+        const response = await axios.post(`${SERVICES.matching}/roadmaps`, {
+            ...req.body,
+            candidateId: req.user.userId,
+            confirmedSkills: Array.isArray(profile.skills) ? profile.skills : [],
+            profileConfirmed: Boolean(profile.confirmedAt)
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Learning Roadmap Service Error');
+    }
+});
+
+app.patch('/api/roadmaps/:roadmapId/tasks/:taskId', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.patch(
+            `${SERVICES.matching}/roadmaps/${req.params.roadmapId}/tasks/${req.params.taskId}`,
+            { candidateId: req.user.userId, changes: req.body.changes }
+        );
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Learning Roadmap Service Error');
+    }
+});
+
+// ─── Technical Assessment Routes ────────────────────────────────────────────
+app.post('/api/assessments', authenticate, requireRole('company'), async (req, res) => {
+    try {
+        const response = await axios.post(`${SERVICES.assessments}/assessments`, req.body, {
+            headers: { authorization: req.headers.authorization }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Assessment Service Error');
+    }
+});
+
+app.get('/api/assessments/company', authenticate, requireRole('company'), async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.assessments}/assessments/company`, {
+            headers: { authorization: req.headers.authorization }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Assessment Service Error');
+    }
+});
+
+app.get('/api/assessments/me', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.assessments}/assessments/me`, {
+            headers: { authorization: req.headers.authorization }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Assessment Service Error');
+    }
+});
+
+app.post('/api/assessments/:assessmentId/attempts', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.post(
+            `${SERVICES.assessments}/assessments/${req.params.assessmentId}/attempts`,
+            {},
+            { headers: { authorization: req.headers.authorization } }
+        );
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Assessment Service Error');
+    }
+});
+
+app.get('/api/assessments/:assessmentId/attempt', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.get(
+            `${SERVICES.assessments}/assessments/${req.params.assessmentId}/attempt`,
+            { headers: { authorization: req.headers.authorization } }
+        );
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Assessment Service Error');
+    }
+});
+
+app.post('/api/assessments/:assessmentId/submit', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.post(
+            `${SERVICES.assessments}/assessments/${req.params.assessmentId}/submit`,
+            { answers: (req.body || {}).answers },
+            { headers: { authorization: req.headers.authorization } }
+        );
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Assessment Service Error');
     }
 });
 
