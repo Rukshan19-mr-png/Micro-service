@@ -1,25 +1,20 @@
 const express = require('express');
 const axios = require('axios');
 const { ownsInternship } = require('../services/assessment-service/assessment');
+const { createCorsMiddleware } = require('../shared/cors');
 const configuredTimeout = Number(process.env.SERVICE_REQUEST_TIMEOUT_MS);
 axios.defaults.timeout = Number.isInteger(configuredTimeout) && configuredTimeout > 0
     ? configuredTimeout
     : 5000;
 const app = express();
-app.use(express.json({ limit: '6mb' }));
+app.use(express.json({ limit: '7mb' }));
 app.use((req, res, next) => {
     req.requestId = req.headers['x-request-id'] || `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     res.setHeader('x-request-id', req.requestId);
     next();
 });
 
-app.use((req, res, next) => {
-    res.setHeader('Access-Control-Allow-Origin', process.env.CORS_ORIGIN || '*');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-    if (req.method === 'OPTIONS') return res.sendStatus(204);
-    next();
-});
+app.use(createCorsMiddleware());
 
 // Routes to Internal Services
 const SERVICES = {
