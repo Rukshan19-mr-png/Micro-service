@@ -218,7 +218,6 @@ services:
       PORT: 5006
       EVENT_SERVICE_URL: http://event-service:5002
       BOOKING_SERVICE_URL: http://booking-service:5003
-      NOTIFICATION_SERVICE_URL: http://notification-service:5005
       SERVICE_REQUEST_TIMEOUT_MS: ${SERVICE_REQUEST_TIMEOUT_MS:-5000}
     depends_on:
       event-service:
