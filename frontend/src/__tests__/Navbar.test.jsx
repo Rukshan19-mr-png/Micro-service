@@ -95,9 +95,10 @@ describe('Navbar — Candidate (Student) State', () => {
         expect(screen.getByText('My Applications')).toBeInTheDocument();
     });
 
-    test('does NOT show Dashboard link for candidate', () => {
+    test('shows candidate matching dashboard link', () => {
         renderNavbar(candidateUser);
-        expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
+        const dashboardLinks = screen.getAllByRole('link', { name: 'Dashboard' });
+        expect(dashboardLinks[0]).toHaveAttribute('href', '/candidate-dashboard');
     });
 
     test('does not show Sign In button when logged in', () => {
