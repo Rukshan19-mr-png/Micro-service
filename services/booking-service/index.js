@@ -37,10 +37,23 @@ app.get('/health', async (req, res) => {
 app.get('/bookings', async (req, res) => {
     if (!mongoReady) return res.status(503).json({ error: 'Application storage unavailable' });
     const userId = req.query.userId;
-    if (userId) {
-        return res.json(await Application.find({ userId: Number(userId) }).sort({ id: -1 }).lean());
+    const eventId = req.query.eventId;
+    const query = {};
+    if (userId !== undefined) {
+        const numericUserId = Number(userId);
+        if (!Number.isInteger(numericUserId) || numericUserId < 1) {
+            return res.status(400).json({ error: 'A valid userId is required' });
+        }
+        query.userId = numericUserId;
     }
-    res.json(await Application.find().sort({ id: -1 }).lean());
+    if (eventId !== undefined) {
+        const numericEventId = Number(eventId);
+        if (!Number.isInteger(numericEventId) || numericEventId < 1) {
+            return res.status(400).json({ error: 'A valid eventId is required' });
+        }
+        query.eventId = numericEventId;
+    }
+    res.json(await Application.find(query).sort({ id: -1 }).lean());
 });
 
 // Submit an internship application
