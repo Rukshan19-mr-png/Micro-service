@@ -26,18 +26,12 @@ const {
     validateTargetRole
 } = require('../services/matching-service/roadmap');
 const { Pool } = require('pg');
+const { createCorsMiddleware } = require('../shared/cors');
+const { buildMetrics } = require('../services/analytics-service/metrics');
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
-
-// Enable CORS
-app.use((req, res, next) => {
-    res.setHeader('Access-Control-Allow-Origin', process.env.CORS_ORIGIN || '*');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-    if (req.method === 'OPTIONS') return res.sendStatus(204);
-    next();
-});
+app.use(createCorsMiddleware());
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
@@ -372,20 +366,7 @@ app.get(['/api/metrics', '/metrics'], async (req, res) => {
     const internships = await getInternships();
     if (!mongoReady) return res.status(503).json({ error: 'Persistent application storage unavailable' });
     const applications = await Application.find().lean();
-    const notifications = await Notification.find().sort({ id: -1 }).limit(5).lean();
-    const totalInternships = internships.length;
-    const openSlots = internships.reduce((sum, item) => sum + (item.available || 0), 0);
-    const activeCompanies = new Set(internships.map((i) => i.company)).size;
-    const totalStudents = new Set(applications.map((a) => a.userId)).size;
-
-    res.json({
-        totalInternships,
-        openSlots,
-        activeCompanies,
-        totalApplications: applications.length,
-        totalStudents,
-        recentNotifications: notifications
-    });
+    res.json(buildMetrics(internships, applications));
 });
 
 // ─── AUTH ROUTES ─────────────────────────────────────────────────────────────
