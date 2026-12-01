@@ -23,6 +23,8 @@ const internshipSchema = new mongoose.Schema({
     capacity: { type: Number, required: true },
     date: { type: String },
     skills: [String],
+    requiredSkills: [String],
+    preferredSkills: [String],
     description: { type: String, required: true },
     website: { type: String, default: '' },
     companyEmail: { type: String, default: '' },
