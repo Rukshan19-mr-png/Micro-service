@@ -71,6 +71,8 @@ The frontend uses same-origin `/api` requests. Vite proxies these requests to th
 
 The Gateway verifies incoming bearer tokens by calling Auth (`GET /auth/verify`) and enforces roles on protected routes. The assessment service also verifies the forwarded JWT using the shared `JWT_SECRET`. Most other downstream services do **not** authenticate service callers: the Gateway forwards identity as IDs/body fields, and internal HTTP calls rely on network reachability. Compose does not publish those service ports, but this is network isolation, not service-to-service authentication. Do not expose the backend service network directly to untrusted clients.
 
+The public metrics route returns aggregate counts only; notification messages and recipient IDs are not part of its response. Auth and upload endpoints do not currently have application-level rate limiting. Add an edge/WAF rate limit before production, and do not treat CORS as an authentication control.
+
 The Gateway routes:
 
 | Route family | Downstream |
@@ -110,9 +112,11 @@ Compose supplies service URLs and database names internally. For local overrides
 | `AUTH_SERVICE_URL`, `EVENT_SERVICE_URL`, `BOOKING_SERVICE_URL`, `PAYMENT_SERVICE_URL`, `NOTIFICATION_SERVICE_URL`, `ANALYTICS_SERVICE_URL`, `CV_SERVICE_URL`, `MATCHING_SERVICE_URL`, `ASSESSMENT_SERVICE_URL` | Gateway | Downstream service base URLs. |
 | `SERVICE_REQUEST_TIMEOUT_MS` | Gateway, Booking, Analytics, Matching, Assessment | Positive integer; defaults to 5000 ms. |
 | `PORT` | Each HTTP service | Listener port; Compose assigns distinct ports and the hosted unified API uses the platform-provided port. |
-| `CORS_ORIGIN` | Gateway, unified API | Allowed browser origin; configure explicitly when frontend and API are on different origins. |
+| `CORS_ORIGIN` | Gateway, unified API | Exact comma-separated browser origins (for example `https://app.example,https://admin.example`); wildcard origins are not supported. Leave unset for same-origin-only use. |
 | `VITE_API_URL` | Frontend build | API base URL; defaults to same-origin `/api`. |
 | `API_GATEWAY_URL` | Vite development server | Proxy target for `/api`; Compose sets it to `http://api-gateway:8000`. |
+
+CV uploads accept PDF files up to 5 MiB; service JSON limits allow the Base64-encoded request payload.
 
 ## Deployment options and limitations
 
