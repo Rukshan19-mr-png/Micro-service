@@ -1,91 +1,143 @@
-# NexusEvent - Microservices Ticketing Platform
+# SkillBridge
 
-NexusEvent is a modern, distributed event management and ticketing platform built with a microservices architecture. This project is designed to demonstrate scalability, service isolation, and asynchronous communication.
+SkillBridge is a React/Vite application backed by Express services. The repository has a service-oriented local runtime, but it does not yet provide independently buildable production service images or authenticated service-to-service calls across all boundaries. This document describes the code and deployment options as they exist today.
 
-## 🏗️ Architecture Overview
+## Architecture
 
-The system is divided into independent services that communicate over REST and Message Queues:
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the service/data-ownership diagram, Gateway routes, authentication boundaries, health checks, and deployment limitations.
 
-### 1. Backend Services
-- **API Gateway**: Single entry point using Node.js/Express. Handles rate limiting and routing.
-- **Auth Service**: Manages user authentication and authorization (JWT).
-- **Event Service**: CRUD operations for events, venues, and categories.
-- **Booking Service**: Manages the ticket reservation lifecycle and seat inventory.
-- **Payment Service**: Processes transactions and manages payment status.
-- **Notification Service**: Asynchronous service for sending Email/SMS updates.
+### Service responsibilities and persistence
 
-### 2. Infrastructure
-- **Database**: Each service has its own dedicated database (Database-per-service pattern).
-- **Message Broker**: RabbitMQ or Redis for inter-service communication (e.g., notifying the Payment service after a booking).
-- **Containerization**: Docker & Docker Compose for local development.
+| Service | Responsibility | Current persistence / behavior |
+|---|---|---|
+| API Gateway | Frontend API entry, JWT verification through Auth, route forwarding | Stateless |
+| Auth | Register/login, issue and verify JWTs | PostgreSQL `auth_db` |
+| Event | Internship listings and availability | MongoDB `event_db` |
+| Booking | Applications and slot/payment/notification workflow | MongoDB `booking_db` |
+| Payment | Payment endpoint used by Booking | In-memory demonstration stub; always returns a successful zero-amount result |
+| Notification | Store and list notifications | MongoDB `notification_db`; invoked synchronously over HTTP |
+| CV | Candidate profile and private GridFS CV files | MongoDB `cv_db` |
+| Matching | Deterministic matches and learning roadmaps | MongoDB `matching_db` |
+| Assessment | Company assessments, invitations, attempts and scores | MongoDB `assessment_db` |
+| Analytics | Aggregate metrics from other services | No local persistence |
 
-### 3. Frontend
-- **Web Portal**: A premium, responsive dashboard built with React/Next.js for browsing and booking events.
+Compose runs one MongoDB server and one PostgreSQL server, with separate logical Mongo databases per service and a PostgreSQL database for Auth. This is logical ownership, not independent database infrastructure or credentials. The Vercel/Render unified API instead uses one `MONGO_URI` for its model collections.
 
-## 🚀 Getting Started
-1. Clone the repository.
-2. From the repo root, install root support dependencies:
+## Local multi-service development
 
-```bash
-cd d:\Micro-servise
-npm install
+Requirements: Docker Engine and Docker Compose v2.
+
+From the repository root:
+
+```powershell
+docker compose --project-directory . -f infrastructure/docker-compose.yml up
 ```
 
-3. Start the full stack with Docker Compose:
-
-```bash
-docker compose -f infrastructure/docker-compose.yml up --build
-```
-
-4. Open the app in your browser:
+Open:
 
 - Frontend: `http://localhost:5173`
 - API Gateway: `http://localhost:8000`
+- Gateway health: `http://localhost:8000/health`
 
-5. To stop the stack:
+The frontend and Gateway are available on localhost. Database ports are also bound to loopback for local tools; backend service ports are not published and remain on the Compose network. Use the Gateway rather than calling backend services directly.
 
-```bash
-docker compose -f infrastructure/docker-compose.yml down
+The Compose file is a local-development setup: it bind-mounts the repository and runs `npm install` when service containers start. It is not a production image/build pipeline. Its default JWT and PostgreSQL credentials are development-only; override them for any shared environment. MongoDB has no authentication configured in this local stack.
+
+Stop the stack with:
+
+```powershell
+docker compose --project-directory . -f infrastructure/docker-compose.yml down
 ```
 
-### Optional: Start services locally without Docker
-- API Gateway: `npm run start:gateway`
-- Auth Service: `npm run start:auth`
-- Event Service: `npm run start:events`
-- Booking Service: `npm run start:bookings`
-- Payment Service: `npm run start:payments`
-- Notification Service: `npm run start:notifications`
+Data remains in named volumes. `down -v` deletes the local database volumes.
 
-## � Service URLs
-When running the full stack with Docker Compose, the following services are available locally:
+### Local processes without Compose
 
-- `http://localhost:5173` — Frontend application
-- `http://localhost:8000` — API Gateway
-- `http://localhost:5001` — Auth Service
-- `http://localhost:5002` — Event Service
-- `http://localhost:5003` — Booking Service
-- `http://localhost:5004` — Payment Service
-- `http://localhost:5005` — Notification Service
+`npm start` starts the local process runner in `start-dev.js`, including the Vite development server. It requires local PostgreSQL and MongoDB and exposes the service ports on the development host; use it only on a trusted workstation. Install both dependency sets first:
 
-Use the API Gateway endpoint for frontend calls and authentication flows.
+```powershell
+npm install
+npm install --prefix frontend
+npm start
+```
 
-## 🌐 1-Click Free Vercel Cloud Deployment
+The runner assigns distinct local ports and per-service Mongo database URIs. `npm run start:all` starts backend processes with `concurrently`; it does not start databases or the frontend and is for local use only. Do not use it as a production deployment command: platform-injected `PORT` values are inherited by the child services and can collide.
 
-This monorepo is fully configured for **unified 100% free Vercel deployment** hosting both the React frontend and Serverless Express API.
+The local process runner now uses service-specific Mongo databases. Existing development records previously stored in a shared `event_db` by that runner are not migrated automatically.
 
-### Deploying to Vercel:
-1. Push this repository to GitHub (`https://github.com/Rukshan19-mr-png/Micro-service`).
-2. Navigate to [vercel.com/new](https://vercel.com/new) and import `Rukshan19-mr-png/Micro-service`.
-3. Set **Build Command**: `npm run build` and **Output Directory**: `frontend/dist`.
-4. *(Optional Cloud Databases)*:
-   - `MONGO_URI`: MongoDB Atlas free M0 cluster connection string.
-   - `DB_HOST`: Neon.tech / Supabase PostgreSQL host.
-5. Click **Deploy** to host both frontend and serverless API under a single `.vercel.app` domain.
+## API Gateway and authentication
 
-## 🛠️ Tech Stack
-- **Language**: JavaScript / Node.js
-- **Framework**: Express.js, React, Vite, Tailwind CSS
-- **Database**: MongoDB Atlas / Neon PostgreSQL
-- **Deployment**: Vercel Serverless Functions & Static CDN
----
-*Developed for Software Engineering Internship Portfolio*
+The frontend uses same-origin `/api` requests. Vite proxies these requests to the Gateway during local development; Compose configures the same proxy to reach `api-gateway:8000`.
+
+The Gateway verifies incoming bearer tokens by calling Auth (`GET /auth/verify`) and enforces roles on protected routes. The assessment service also verifies the forwarded JWT using the shared `JWT_SECRET`. Most other downstream services do **not** authenticate service callers: the Gateway forwards identity as IDs/body fields, and internal HTTP calls rely on network reachability. Compose does not publish those service ports, but this is network isolation, not service-to-service authentication. Do not expose the backend service network directly to untrusted clients.
+
+The Gateway routes:
+
+| Route family | Downstream |
+|---|---|
+| `/api/auth/*` | Auth |
+| `/api/internships/*`, `/api/events/*` | Event |
+| `/api/company/internships` | Event (company ownership filter) |
+| `/api/bookings/*` | Booking |
+| `/api/notifications/*` | Notification |
+| `/api/profiles/*` | CV |
+| `/api/matches/*`, `/api/roadmaps/*` | Matching |
+| `/api/assessments/*` | Assessment |
+| `/api/metrics` | Analytics |
+
+`/health` aggregates service health responses and returns degraded status if any downstream check fails. The Gateway uses a configurable default outbound timeout of 5 seconds; its health probes use 1.5 seconds. Booking, Analytics, Matching, and Assessment use the same configurable 5-second service-request timeout. These are HTTP request timeouts, not retries.
+
+## Asynchronous workflows, logging and health
+
+There is no RabbitMQ, Redis queue, or other message broker in the working system. Booking calls Event, Payment, and Notification over synchronous HTTP. Notification failure is logged and does not undo a saved application; slot reservation has a compensating release on the Booking-service failure path. This is not a durable queue workflow and does not provide general retry/idempotency guarantees. Payment is simulated and in-memory.
+
+Services log to stdout/stderr with basic `console` messages. Docker exposes these through `docker compose logs`; there is no centralized log aggregation, structured request tracing, or cross-service request-ID propagation. The Gateway creates a request ID for its own response, but it is not propagated to downstream calls.
+
+Compose waits on database and service health checks before starting dependents. Auth, Event, Booking, Notification, CV, Matching and Assessment health checks include their storage readiness; Payment and Analytics health endpoints indicate process availability only. The Gateway health check aggregates downstream health. These checks are startup/availability signals, not a full monitoring or recovery system.
+
+## Environment variables
+
+Compose supplies service URLs and database names internally. For local overrides, Compose reads variables from the shell or a root `.env` file.
+
+| Variable | Used by | Purpose |
+|---|---|---|
+| `JWT_SECRET` | Auth, Assessment; unified API | Shared signing/verification secret. Use a strong private value outside local development. |
+| `JWT_EXPIRES_IN` | Auth, unified API | Token lifetime; defaults to `2h`. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Compose PostgreSQL and Auth | Local PostgreSQL credentials/database. |
+| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_PORT` | Auth and unified API | PostgreSQL connection. |
+| `MONGO_URI` | Event and unified API | Event database in the microservice runtime; the unified API uses this single Mongo URI for its models. |
+| `BOOKING_MONGO_URI`, `NOTIFICATION_MONGO_URI`, `CV_MONGO_URI`, `MATCHING_MONGO_URI`, `ASSESSMENT_MONGO_URI` | Corresponding services | Service-specific Mongo database URI. |
+| `AUTH_SERVICE_URL`, `EVENT_SERVICE_URL`, `BOOKING_SERVICE_URL`, `PAYMENT_SERVICE_URL`, `NOTIFICATION_SERVICE_URL`, `ANALYTICS_SERVICE_URL`, `CV_SERVICE_URL`, `MATCHING_SERVICE_URL`, `ASSESSMENT_SERVICE_URL` | Gateway | Downstream service base URLs. |
+| `SERVICE_REQUEST_TIMEOUT_MS` | Gateway, Booking, Analytics, Matching, Assessment | Positive integer; defaults to 5000 ms. |
+| `PORT` | Each HTTP service | Listener port; Compose assigns distinct ports and the hosted unified API uses the platform-provided port. |
+| `CORS_ORIGIN` | Gateway, unified API | Allowed browser origin; configure explicitly when frontend and API are on different origins. |
+| `VITE_API_URL` | Frontend build | API base URL; defaults to same-origin `/api`. |
+| `API_GATEWAY_URL` | Vite development server | Proxy target for `/api`; Compose sets it to `http://api-gateway:8000`. |
+
+## Deployment options and limitations
+
+### Vercel: unified frontend and API
+
+The root [vercel.json](vercel.json) builds the Vite frontend and rewrites `/api/*` to [api/index.js](api/index.js). That file is a **unified Express API implementation** containing Auth, internship, application, notification, CV, matching, roadmap, and assessment routes. It is not the API Gateway forwarding to independently deployed services. All its Mongo models use the same `MONGO_URI`/database, and Auth uses PostgreSQL. This is convenient for a single deployment but removes per-service deployment/scaling and database isolation; serverless execution also requires externally reachable persistent databases and suitable connection limits.
+
+Configure `JWT_SECRET`, `MONGO_URI`, `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` and (if needed) `DB_PORT` in the Vercel project. Set `CORS_ORIGIN` if requests are cross-origin. `VITE_API_URL` can remain `/api` for the same-origin Vercel setup. This repository configures the deployment path, but no live Vercel deployment or external database has been verified here.
+
+### Render: unified API only
+
+[render.yaml](render.yaml) starts `node api/index.js` as one unified Node web service; it does not deploy the individual microservices or the frontend. Supply the external MongoDB and PostgreSQL connection settings listed in the environment table. Deploy the frontend separately and point its `VITE_API_URL` at this API. This blueprint has not been live-deployed or verified against hosted databases.
+
+### Independent production microservices
+
+There is no production deployment definition with one independently built/deployed image per service, isolated credentials, network policy, secret management, or rolling lifecycle. Docker Compose is a local development topology only. Do not treat `npm run start:all` or the Vercel/Render unified APIs as evidence of independent production deployment.
+
+## Tests
+
+Run backend and frontend tests from the repository root:
+
+```powershell
+npm test -- --runInBand
+npm run test --prefix frontend -- --run
+npm run build --prefix frontend
+```
+
+These are local unit/component/build checks; they do not prove external database, container or hosted deployment health.

@@ -1,17 +1,20 @@
-﻿services:
+services:
   - type: web
-    name: nexusevent-backend-gateway
+    name: skillbridge-unified-api
     env: node
     region: singapore
     buildCommand: npm install
-    startCommand: npm run start:all
+    startCommand: node api/index.js
+    healthCheckPath: /api/health
     envVars:
-      - key: PORT
-        value: 8000
-      - key: CORS_ORIGIN
-        value: '*'
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 20.19.0
       - key: JWT_SECRET
         generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 2h
       - key: MONGO_URI
         sync: false
       - key: DB_HOST
@@ -21,4 +24,8 @@
       - key: DB_PASSWORD
         sync: false
       - key: DB_NAME
+        sync: false
+      - key: DB_PORT
+        value: 5432
+      - key: CORS_ORIGIN
         sync: false

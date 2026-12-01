@@ -1,222 +1,308 @@
+# Local development stack. The default credentials are for local use only.
 services:
   postgres-auth:
     image: postgres:15-alpine
-    container_name: postgres-auth
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: auth_db
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-auth_db}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata-auth:/var/lib/postgresql/data
-
-  auth-service:
-    image: node:20-alpine
-    container_name: auth-service
-    working_dir: /app/services/auth-service
-    volumes:
-      - ../:/app
-    ports:
-      - "5001:5001"
-    environment:
-      - PORT=5001
-      - DB_HOST=postgres-auth
-      - DB_USER=postgres
-      - DB_PASSWORD=password
-      - DB_NAME=auth_db
-      - JWT_SECRET=supersecret
-      - JWT_EXPIRES_IN=2h
-    depends_on:
-      - postgres-auth
-    command: sh -c "cd /app/services/auth-service && npm install && npm start"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-auth_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
   mongo:
     image: mongo:latest
-    container_name: mongo-events
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongodata-events:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  auth-service:
+    image: node:20-alpine
+    working_dir: /app/services/auth-service
+    volumes:
+      - ./:/app
+    environment:
+      PORT: 5001
+      DB_HOST: postgres-auth
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      DB_NAME: ${POSTGRES_DB:-auth_db}
+      DB_PORT: 5432
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-2h}
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5001/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+    command: sh -c "npm install && npm start"
 
   event-service:
     image: node:20-alpine
-    container_name: event-service
     working_dir: /app/services/event-service
     volumes:
-      - ../:/app
-    ports:
-      - "5002:5002"
+      - ./:/app
     environment:
-      - PORT=5002
-      - MONGO_URI=mongodb://mongo:27017/event_db
+      PORT: 5002
+      MONGO_URI: mongodb://mongo:27017/event_db
     depends_on:
-      - mongo
-    command: sh -c "cd /app/services/event-service && npm install && npm start"
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5002/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+    command: sh -c "npm install && npm start"
 
   booking-service:
     image: node:20-alpine
-    container_name: booking-service
     working_dir: /app/services/booking-service
     volumes:
-      - ../:/app
-    ports:
-      - "5003:5003"
+      - ./:/app
     environment:
-      - PORT=5003
-      - MONGO_URI=mongodb://mongo:27017/booking_db
-      - EVENT_SERVICE_URL=http://event-service:5002
-      - PAYMENT_SERVICE_URL=http://payment-service:5004
-      - NOTIFICATION_SERVICE_URL=http://notification-service:5005
-      - CV_SERVICE_URL=http://cv-service:5007
+      PORT: 5003
+      BOOKING_MONGO_URI: mongodb://mongo:27017/booking_db
+      EVENT_SERVICE_URL: http://event-service:5002
+      PAYMENT_SERVICE_URL: http://payment-service:5004
+      NOTIFICATION_SERVICE_URL: http://notification-service:5005
+      CV_SERVICE_URL: http://cv-service:5007
+      SERVICE_REQUEST_TIMEOUT_MS: ${SERVICE_REQUEST_TIMEOUT_MS:-5000}
     depends_on:
-      - event-service
-      - payment-service
-      - notification-service
-      - cv-service
-    command: sh -c "cd /app/services/booking-service && npm install && npm start"
+      mongo:
+        condition: service_healthy
+      event-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      cv-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5003/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+    command: sh -c "npm install && npm start"
 
   payment-service:
     image: node:20-alpine
-    container_name: payment-service
     working_dir: /app/services/payment-service
     volumes:
-      - ../:/app
-    ports:
-      - "5004:5004"
+      - ./:/app
     environment:
-      - PORT=5004
-    command: sh -c "cd /app/services/payment-service && npm install && npm start"
+      PORT: 5004
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5004/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 5s
+    command: sh -c "npm install && npm start"
 
   notification-service:
     image: node:20-alpine
-    container_name: notification-service
     working_dir: /app/services/notification-service
     volumes:
-      - ../:/app
-    ports:
-      - "5005:5005"
+      - ./:/app
     environment:
-      - PORT=5005
-      - MONGO_URI=mongodb://mongo:27017/notification_db
+      PORT: 5005
+      NOTIFICATION_MONGO_URI: mongodb://mongo:27017/notification_db
     depends_on:
-      - mongo
-    command: sh -c "cd /app/services/notification-service && npm install && npm start"
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5005/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+    command: sh -c "npm install && npm start"
 
   cv-service:
     image: node:20-alpine
-    container_name: cv-service
     working_dir: /app/services/cv-service
     volumes:
-      - ../:/app
-    ports:
-      - "5007:5007"
+      - ./:/app
     environment:
-      - PORT=5007
-      - MONGO_URI=mongodb://mongo:27017/cv_db
+      PORT: 5007
+      CV_MONGO_URI: mongodb://mongo:27017/cv_db
     depends_on:
-      - mongo
-    command: sh -c "cd /app/services/cv-service && npm install && npm start"
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5007/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+    command: sh -c "npm install && npm start"
 
   matching-service:
     image: node:20-alpine
-    container_name: matching-service
     working_dir: /app/services/matching-service
     volumes:
-      - ../:/app
+      - ./:/app
     environment:
-      - PORT=5008
-      - MONGO_URI=mongodb://mongo:27017/matching_db
-      - EVENT_SERVICE_URL=http://event-service:5002
+      PORT: 5008
+      MATCHING_MONGO_URI: mongodb://mongo:27017/matching_db
+      EVENT_SERVICE_URL: http://event-service:5002
+      SERVICE_REQUEST_TIMEOUT_MS: ${SERVICE_REQUEST_TIMEOUT_MS:-5000}
     depends_on:
-      - mongo
-      - event-service
-    command: sh -c "cd /app/services/matching-service && npm install && npm start"
+      mongo:
+        condition: service_healthy
+      event-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5008/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+    command: sh -c "npm install && npm start"
 
   assessment-service:
     image: node:20-alpine
-    container_name: assessment-service
     working_dir: /app/services/assessment-service
     volumes:
-      - ../:/app
+      - ./:/app
     environment:
-      - PORT=5009
-      - ASSESSMENT_MONGO_URI=mongodb://mongo:27017/assessment_db
-      - JWT_SECRET=supersecret
-      - EVENT_SERVICE_URL=http://event-service:5002
-      - BOOKING_SERVICE_URL=http://booking-service:5003
+      PORT: 5009
+      ASSESSMENT_MONGO_URI: mongodb://mongo:27017/assessment_db
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
+      EVENT_SERVICE_URL: http://event-service:5002
+      BOOKING_SERVICE_URL: http://booking-service:5003
+      SERVICE_REQUEST_TIMEOUT_MS: ${SERVICE_REQUEST_TIMEOUT_MS:-5000}
     depends_on:
-      - mongo
-      - event-service
-      - booking-service
-    command: sh -c "cd /app/services/assessment-service && npm install && npm start"
-
-  api-gateway:
-    image: node:20-alpine
-    container_name: api-gateway
-    working_dir: /app/api-gateway
-    volumes:
-      - ../:/app
-    ports:
-      - "8000:8000"
-    environment:
-      - PORT=8000
-      - AUTH_SERVICE_URL=http://auth-service:5001
-      - EVENT_SERVICE_URL=http://event-service:5002
-      - BOOKING_SERVICE_URL=http://booking-service:5003
-      - PAYMENT_SERVICE_URL=http://payment-service:5004
-      - NOTIFICATION_SERVICE_URL=http://notification-service:5005
-      - ANALYTICS_SERVICE_URL=http://analytics-service:5006
-      - CV_SERVICE_URL=http://cv-service:5007
-      - MATCHING_SERVICE_URL=http://matching-service:5008
-      - ASSESSMENT_SERVICE_URL=http://assessment-service:5009
-      - CORS_ORIGIN=http://localhost:5173
-    depends_on:
-      - auth-service
-      - event-service
-      - booking-service
-      - payment-service
-      - notification-service
-      - analytics-service
-      - cv-service
-      - matching-service
-      - assessment-service
-    command: sh -c "cd /app/api-gateway && npm install && node index.js"
+      mongo:
+        condition: service_healthy
+      event-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5009/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+    command: sh -c "npm install && npm start"
 
   analytics-service:
     image: node:20-alpine
-    container_name: analytics-service
     working_dir: /app/services/analytics-service
     volumes:
-      - ../:/app
-    ports:
-      - "5006:5006"
+      - ./:/app
     environment:
-      - PORT=5006
-      - EVENT_SERVICE_URL=http://event-service:5002
-      - BOOKING_SERVICE_URL=http://booking-service:5003
-      - NOTIFICATION_SERVICE_URL=http://notification-service:5005
+      PORT: 5006
+      EVENT_SERVICE_URL: http://event-service:5002
+      BOOKING_SERVICE_URL: http://booking-service:5003
+      NOTIFICATION_SERVICE_URL: http://notification-service:5005
+      SERVICE_REQUEST_TIMEOUT_MS: ${SERVICE_REQUEST_TIMEOUT_MS:-5000}
     depends_on:
-      - event-service
-      - booking-service
-      - notification-service
-    command: sh -c "cd /app/services/analytics-service && npm install && npm start"
+      event-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5006/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 5s
+    command: sh -c "npm install && npm start"
+
+  api-gateway:
+    image: node:20-alpine
+    working_dir: /app/api-gateway
+    volumes:
+      - ./:/app
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      PORT: 8000
+      AUTH_SERVICE_URL: http://auth-service:5001
+      EVENT_SERVICE_URL: http://event-service:5002
+      BOOKING_SERVICE_URL: http://booking-service:5003
+      PAYMENT_SERVICE_URL: http://payment-service:5004
+      NOTIFICATION_SERVICE_URL: http://notification-service:5005
+      ANALYTICS_SERVICE_URL: http://analytics-service:5006
+      CV_SERVICE_URL: http://cv-service:5007
+      MATCHING_SERVICE_URL: http://matching-service:5008
+      ASSESSMENT_SERVICE_URL: http://assessment-service:5009
+      SERVICE_REQUEST_TIMEOUT_MS: ${SERVICE_REQUEST_TIMEOUT_MS:-5000}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      event-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      analytics-service:
+        condition: service_healthy
+      cv-service:
+        condition: service_healthy
+      matching-service:
+        condition: service_healthy
+      assessment-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 20s
+      timeout: 8s
+      retries: 5
+      start_period: 15s
+    command: sh -c "npm install && node index.js"
 
   frontend:
     image: node:20-alpine
-    container_name: frontend
     working_dir: /app/frontend
     volumes:
-      - ../:/app
+      - ./:/app
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     environment:
-      - CHOKIDAR_USEPOLLING=true
-      - API_GATEWAY_URL=http://api-gateway:8000
-      - VITE_API_URL=/api
+      CHOKIDAR_USEPOLLING: "true"
+      API_GATEWAY_URL: http://api-gateway:8000
+      VITE_API_URL: /api
     depends_on:
-      - api-gateway
-    command: sh -c "cd /app/frontend && npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5173/',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
 
 volumes:
   pgdata-auth:
