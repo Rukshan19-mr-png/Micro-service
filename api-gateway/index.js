@@ -25,7 +25,8 @@ const SERVICES = {
     payments: process.env.PAYMENT_SERVICE_URL || 'http://localhost:5004',
     notifications: process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:5005',
     analytics: process.env.ANALYTICS_SERVICE_URL || 'http://localhost:5006',
-    cv: process.env.CV_SERVICE_URL || 'http://localhost:5007'
+    cv: process.env.CV_SERVICE_URL || 'http://localhost:5007',
+    matching: process.env.MATCHING_SERVICE_URL || 'http://localhost:5008'
 };
 
 const forwardError = (res, err, fallback) => {
@@ -248,6 +249,42 @@ app.get('/api/profiles/me/cv/:cvId/download', authenticate, async (req, res) => 
         res.send(response.data);
     } catch (err) {
         forwardError(res, err, 'Profile Service Error');
+    }
+});
+
+// ─── Internship Matching Routes ──────────────────────────────────────────────
+app.get('/api/matches/me', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.matching}/matches/me`, {
+            params: { candidateId: req.user.userId }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Matching Service Error');
+    }
+});
+
+app.post('/api/matches', authenticate, requireRole('candidate'), async (req, res) => {
+    const internshipId = Number(req.body.internshipId);
+    if (!Number.isInteger(internshipId) || internshipId < 1) {
+        return res.status(400).json({ error: 'A valid internshipId is required' });
+    }
+
+    try {
+        const profileResponse = await axios.get(`${SERVICES.cv}/profiles/me`, {
+            params: { userId: req.user.userId }
+        });
+        const profile = profileResponse.data || {};
+        const profileConfirmed = Boolean(profile.confirmedAt);
+        const response = await axios.post(`${SERVICES.matching}/matches`, {
+            candidateId: req.user.userId,
+            internshipId,
+            confirmedSkills: profileConfirmed && Array.isArray(profile.skills) ? profile.skills : [],
+            profileConfirmed
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Matching Service Error');
     }
 });
 
