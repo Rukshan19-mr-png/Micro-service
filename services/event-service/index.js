@@ -507,7 +507,7 @@ app.get('/internships/:id', async (req, res) => {
 
 // Post a new internship (Company role only)
 app.post('/internships', async (req, res) => {
-    const { title, category, price, location, capacity, skills, requiredSkills, preferredSkills, description, companyName, officialWebsite, officialEmail, officialPhone } = req.body;
+    const { title, category, price, location, capacity, skills, requiredSkills, preferredSkills, description, companyName, officialWebsite, officialEmail, officialPhone, postedBy } = req.body;
     const company = companyName;
     const website = officialWebsite;
     const companyEmail = officialEmail;
@@ -522,6 +522,7 @@ app.post('/internships', async (req, res) => {
 
     const newInternship = {
         id: newId,
+        postedBy: Number.isInteger(Number(postedBy)) && Number(postedBy) > 0 ? Number(postedBy) : null,
         title,
         company,
         category,
