@@ -4,7 +4,7 @@ const pdfParse = require('pdf-parse');
 const { validatePdfPayload, extractSuggestedData } = require('./helpers');
 
 const app = express();
-app.use(express.json({ limit: '6mb' }));
+app.use(express.json({ limit: '7mb' }));
 
 const PORT = process.env.PORT || 5007;
 const MONGO_URI = process.env.CV_MONGO_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/cv_db';
