@@ -23,6 +23,7 @@ const Dashboard = () => {
     location: currentUser?.location || 'Colombo, Sri Lanka',
     capacity: 5,
     skills: '',
+    preferredSkills: '',
     description: ''
   });
 
@@ -59,7 +60,9 @@ const Dashboard = () => {
           website: postForm.website || currentUser?.website || '',
           companyEmail: postForm.companyEmail || currentUser?.email || '',
           companyPhone: postForm.companyPhone || currentUser?.phone || '',
-          skills: postForm.skills.split(',').map((s) => s.trim()).filter(Boolean)
+          skills: postForm.skills.split(',').map((s) => s.trim()).filter(Boolean),
+          requiredSkills: postForm.skills.split(',').map((s) => s.trim()).filter(Boolean),
+          preferredSkills: postForm.preferredSkills.split(',').map((s) => s.trim()).filter(Boolean)
         },
         authHeader()
       );
@@ -76,6 +79,7 @@ const Dashboard = () => {
         location: currentUser?.location || 'Colombo, Sri Lanka',
         capacity: 5,
         skills: '',
+        preferredSkills: '',
         description: ''
       });
       fetchDashboardData();
@@ -247,6 +251,10 @@ const Dashboard = () => {
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1">Required Skills (comma separated)</label>
                 <input value={postForm.skills} onChange={(e) => setPostForm({ ...postForm, skills: e.target.value })} className="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="React, JavaScript, Tailwind" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1">Preferred Skills (comma separated)</label>
+                <input value={postForm.preferredSkills} onChange={(e) => setPostForm({ ...postForm, preferredSkills: e.target.value })} className="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Docker, AWS" />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1">Description</label>
