@@ -28,7 +28,7 @@ docker compose --project-directory . -f infrastructure/docker-compose.yml down
 - Profile/CV operations go through the Gateway to CV.
 - Match and roadmap operations go through the Gateway to Matching.
 - Assessment operations go through the Gateway to Assessment. Assessment verifies the forwarded JWT and uses Event/Booking to verify internship ownership and derive applicants.
-- Metrics go through the Gateway to Analytics, which reads Event, Booking and Notification.
+- Metrics go through the Gateway to Analytics, which reads Event and Booking and returns aggregate counts only.
 
 These are REST calls, not broker-backed events. Payment is an in-memory success stub. See the architecture guide for the authentication gaps and timeout/health/logging behavior.
 
