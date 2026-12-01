@@ -10,6 +10,7 @@ import Applications from './pages/Applications';
 import Dashboard from './pages/Dashboard';
 import ApplyNow from './pages/ApplyNow';
 import CareerProfile from './pages/CareerProfile';
+import CandidateDashboard from './pages/CandidateDashboard';
 
 const AppContent = () => {
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -25,6 +26,7 @@ const AppContent = () => {
           <Route path="/apply/:id" element={<ApplyNow onOpenAuth={() => setShowAuthModal(true)} />} />
           <Route path="/applications" element={<Applications />} />
           <Route path="/career-profile" element={<CareerProfile />} />
+          <Route path="/candidate-dashboard" element={<CandidateDashboard />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
