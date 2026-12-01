@@ -4,6 +4,7 @@ const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/event_db';
 
 const internshipSchema = new mongoose.Schema({
     id: { type: Number, unique: true, required: true },
+    postedBy: { type: Number, default: null, index: true },
     title: { type: String, required: true },
     company: { type: String, required: true },
     category: { type: String, required: true },
