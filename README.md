@@ -25,7 +25,7 @@ Compose runs one MongoDB server and one PostgreSQL server, with separate logical
 
 ## Local multi-service development
 
-Requirements: Node.js 20.19 or later in the 20.x line, Docker Engine, and Docker Compose v2.
+Requirements: Node.js 26.x, Docker Engine, and Docker Compose v2.
 
 From the repository root:
 
