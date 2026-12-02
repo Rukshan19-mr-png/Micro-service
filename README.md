@@ -25,7 +25,7 @@ Compose runs one MongoDB server and one PostgreSQL server, with separate logical
 
 ## Local multi-service development
 
-Requirements: Node.js 26.x, Docker Engine, and Docker Compose v2.
+Requirements: Node.js 20.19 or later in the 20.x line, Docker Engine, and Docker Compose v2.
 
 From the repository root:
 
@@ -107,7 +107,8 @@ Compose supplies service URLs and database names internally. For local overrides
 | `JWT_SECRET` | Auth, Assessment; unified API | Shared signing/verification secret. Use a strong private value outside local development. |
 | `JWT_EXPIRES_IN` | Auth, unified API | Token lifetime; defaults to `2h`. |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Compose PostgreSQL and Auth | Local PostgreSQL credentials/database. |
-| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_PORT` | Auth and unified API | PostgreSQL connection. |
+| `DATABASE_URL` | Unified API | Optional PostgreSQL connection URL; takes precedence over the separate `DB_*` settings. Use a pooled, TLS-enabled URL for serverless hosting. |
+| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_PORT` | Auth and unified API | PostgreSQL connection when `DATABASE_URL` is unset. |
 | `MONGO_URI` | Event and unified API | Event database in the microservice runtime; the unified API uses this single Mongo URI for its models. |
 | `BOOKING_MONGO_URI`, `NOTIFICATION_MONGO_URI`, `CV_MONGO_URI`, `MATCHING_MONGO_URI`, `ASSESSMENT_MONGO_URI` | Corresponding services | Service-specific Mongo database URI. |
 | `AUTH_SERVICE_URL`, `EVENT_SERVICE_URL`, `BOOKING_SERVICE_URL`, `PAYMENT_SERVICE_URL`, `NOTIFICATION_SERVICE_URL`, `ANALYTICS_SERVICE_URL`, `CV_SERVICE_URL`, `MATCHING_SERVICE_URL`, `ASSESSMENT_SERVICE_URL` | Gateway | Downstream service base URLs. |
@@ -132,7 +133,7 @@ Mock Interview is a persistent practice workflow with curated questions and dete
 
 The root [vercel.json](vercel.json) builds the Vite frontend and rewrites `/api/*` to [api/index.js](api/index.js). That file is a **unified Express API implementation** containing Auth, internship, application, notification, CV, GitHub portfolio, matching, roadmap, assessment and mock-interview routes. It is not the API Gateway forwarding to independently deployed services. All its Mongo models use the same `MONGO_URI`/database, and Auth uses PostgreSQL. This is convenient for a single deployment but removes per-service deployment/scaling and database isolation; serverless execution also requires externally reachable persistent databases and suitable connection limits.
 
-Configure `JWT_SECRET`, `MONGO_URI`, `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` and (if needed) `DB_PORT` in the Vercel project. GitHub portfolio import additionally requires `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL` (the public Vercel API callback), and `FRONTEND_URL`. Set `CORS_ORIGIN` if requests are cross-origin. `VITE_API_URL` can remain `/api` for the same-origin Vercel setup. This repository configures the deployment path, but no live Vercel deployment or external database has been verified here.
+Configure `JWT_SECRET`, `MONGO_URI`, and either `DATABASE_URL` or the separate PostgreSQL `DB_*` settings in the Vercel project. For Neon, use its pooled connection URL with TLS enabled. GitHub portfolio import additionally requires `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL` (the public Vercel API callback), and `FRONTEND_URL`. Set `CORS_ORIGIN` if requests are cross-origin. `VITE_API_URL` can remain `/api` for the same-origin Vercel setup. This repository configures the deployment path, but no live Vercel deployment or external database has been verified here.
 
 ### Render: unified API only
 
