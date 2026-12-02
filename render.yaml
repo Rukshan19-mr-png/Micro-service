@@ -10,7 +10,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
-        value: 20.19.0
+        value: 26.0.0
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_EXPIRES_IN
