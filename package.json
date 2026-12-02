@@ -2,6 +2,9 @@
   "name": "nexusevent-monorepo",
   "version": "1.0.0",
   "description": "Microservices Ticketing Platform",
+  "engines": {
+    "node": ">=20.19.0 <21"
+  },
   "scripts": {
     "start": "node start-dev.js",
     "dev": "node start-dev.js",
