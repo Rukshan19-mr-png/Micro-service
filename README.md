@@ -16,16 +16,16 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the service/data-ownership 
 | Booking | Applications and slot/payment/notification workflow | MongoDB `booking_db` |
 | Payment | Payment endpoint used by Booking | In-memory demonstration stub; always returns a successful zero-amount result |
 | Notification | Store and list notifications | MongoDB `notification_db`; invoked synchronously over HTTP |
-| CV | Candidate profile and private GridFS CV files | MongoDB `cv_db` |
+| CV | Candidate profile, private GridFS CV files, and candidate-owned GitHub public-repository metadata | MongoDB `cv_db` |
 | Matching | Deterministic matches and learning roadmaps | MongoDB `matching_db` |
-| Assessment | Company assessments, invitations, attempts and scores | MongoDB `assessment_db` |
+| Assessment | Company assessments, invitations, attempts and scores; candidate mock-interview practice sessions | MongoDB `assessment_db` |
 | Analytics | Aggregate metrics from other services | No local persistence |
 
 Compose runs one MongoDB server and one PostgreSQL server, with separate logical Mongo databases per service and a PostgreSQL database for Auth. This is logical ownership, not independent database infrastructure or credentials. The Vercel/Render unified API instead uses one `MONGO_URI` for its model collections.
 
 ## Local multi-service development
 
-Requirements: Docker Engine and Docker Compose v2.
+Requirements: Node.js 20.19 or later in the 20.x line, Docker Engine, and Docker Compose v2.
 
 From the repository root:
 
@@ -83,8 +83,9 @@ The Gateway routes:
 | `/api/bookings/*` | Booking |
 | `/api/notifications/*` | Notification |
 | `/api/profiles/*` | CV |
+| `/api/github/*` | CV (OAuth callback is public; portfolio management requires candidate JWT) |
 | `/api/matches/*`, `/api/roadmaps/*` | Matching |
-| `/api/assessments/*` | Assessment |
+| `/api/assessments/*`, `/api/mock-interviews/*` | Assessment |
 | `/api/metrics` | Analytics |
 
 `/health` aggregates service health responses and returns degraded status if any downstream check fails. The Gateway uses a configurable default outbound timeout of 5 seconds; its health probes use 1.5 seconds. Booking, Analytics, Matching, and Assessment use the same configurable 5-second service-request timeout. These are HTTP request timeouts, not retries.
@@ -113,18 +114,25 @@ Compose supplies service URLs and database names internally. For local overrides
 | `SERVICE_REQUEST_TIMEOUT_MS` | Gateway, Booking, Analytics, Matching, Assessment | Positive integer; defaults to 5000 ms. |
 | `PORT` | Each HTTP service | Listener port; Compose assigns distinct ports and the hosted unified API uses the platform-provided port. |
 | `CORS_ORIGIN` | Gateway, unified API | Exact comma-separated browser origins (for example `https://app.example,https://admin.example`); wildcard origins are not supported. Leave unset for same-origin-only use. |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | CV service, unified API | GitHub OAuth App credentials. The secret is server-side only and must not use a `VITE_` prefix. |
+| `GITHUB_OAUTH_CALLBACK_URL` | CV service, unified API | Exact registered OAuth callback URL, normally `https://<app-domain>/api/github/oauth/callback`. |
+| `FRONTEND_URL` | CV service, unified API | Frontend origin used after OAuth callback; defaults to `http://localhost:5173` for local development. |
 | `VITE_API_URL` | Frontend build | API base URL; defaults to same-origin `/api`. |
 | `API_GATEWAY_URL` | Vite development server | Proxy target for `/api`; Compose sets it to `http://api-gateway:8000`. |
 
 CV uploads accept PDF files up to 5 MiB; service JSON limits allow the Base64-encoded request payload.
 
+GitHub portfolio import is opt-in and unavailable until its OAuth App credentials, callback URL, and production frontend URL are configured. The integration requests `read:user` for account identity but no repository scopes, imports metadata for at most 100 recently updated public repositories, and does not persist the temporary OAuth access token or fetch repository contents. Candidates choose which imported repositories to include and author their own contribution details; imported metadata is not evidence that the candidate made any particular contribution. Set `GITHUB_OAUTH_CALLBACK_URL` to the public API callback route and register that exact URL with GitHub.
+
+Mock Interview is a persistent practice workflow with curated questions and deterministic coaching prompts. It does not use an AI provider, score candidates, or verify claims in answers.
+
 ## Deployment options and limitations
 
 ### Vercel: unified frontend and API
 
-The root [vercel.json](vercel.json) builds the Vite frontend and rewrites `/api/*` to [api/index.js](api/index.js). That file is a **unified Express API implementation** containing Auth, internship, application, notification, CV, matching, roadmap, and assessment routes. It is not the API Gateway forwarding to independently deployed services. All its Mongo models use the same `MONGO_URI`/database, and Auth uses PostgreSQL. This is convenient for a single deployment but removes per-service deployment/scaling and database isolation; serverless execution also requires externally reachable persistent databases and suitable connection limits.
+The root [vercel.json](vercel.json) builds the Vite frontend and rewrites `/api/*` to [api/index.js](api/index.js). That file is a **unified Express API implementation** containing Auth, internship, application, notification, CV, GitHub portfolio, matching, roadmap, assessment and mock-interview routes. It is not the API Gateway forwarding to independently deployed services. All its Mongo models use the same `MONGO_URI`/database, and Auth uses PostgreSQL. This is convenient for a single deployment but removes per-service deployment/scaling and database isolation; serverless execution also requires externally reachable persistent databases and suitable connection limits.
 
-Configure `JWT_SECRET`, `MONGO_URI`, `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` and (if needed) `DB_PORT` in the Vercel project. Set `CORS_ORIGIN` if requests are cross-origin. `VITE_API_URL` can remain `/api` for the same-origin Vercel setup. This repository configures the deployment path, but no live Vercel deployment or external database has been verified here.
+Configure `JWT_SECRET`, `MONGO_URI`, `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` and (if needed) `DB_PORT` in the Vercel project. GitHub portfolio import additionally requires `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL` (the public Vercel API callback), and `FRONTEND_URL`. Set `CORS_ORIGIN` if requests are cross-origin. `VITE_API_URL` can remain `/api` for the same-origin Vercel setup. This repository configures the deployment path, but no live Vercel deployment or external database has been verified here.
 
 ### Render: unified API only
 
