@@ -7,6 +7,7 @@ const {
     assertCandidateInvited,
     assertDeadlineOpen,
     assertAttemptInProgress,
+    calculateAttemptDeadline,
     prepareSubmission,
     safeQuestions,
     ownsInternship,
@@ -107,6 +108,22 @@ describe('Secure assessment domain logic', () => {
             { questionId: 'not-a-question', answer: '0' }
         ], new Date('2026-12-01T00:00:00Z'))).toThrow('unknown or duplicate question');
         expect(() => prepareSubmission(assessment, attempt, 11, [], new Date('2027-01-02T00:00:00Z'))).toThrow('deadline has passed');
+    });
+
+    test('attempt deadline is bounded by both assessment duration and submission deadline', () => {
+        const startedAt = new Date('2026-12-01T10:00:00Z');
+        expect(calculateAttemptDeadline({
+            durationMinutes: 45,
+            deadlineAt: new Date('2026-12-01T12:00:00Z')
+        }, startedAt)).toEqual(new Date('2026-12-01T10:45:00Z'));
+        expect(calculateAttemptDeadline({
+            durationMinutes: 45,
+            deadlineAt: new Date('2026-12-01T10:20:00Z')
+        }, startedAt)).toEqual(new Date('2026-12-01T10:20:00Z'));
+        expect(validateAssessmentDraft({
+            ...draft,
+            durationMinutes: 4
+        }, new Date('2026-12-01T00:00:00Z'))).toContain('between 5 and 240');
     });
 
     test('candidate question views never include answer keys', () => {

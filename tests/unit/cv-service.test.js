@@ -63,6 +63,16 @@ describe('CV Service — suggested extraction', () => {
         expect(result.experience.length).toBeGreaterThan(0);
     });
 
+    test('keeps CV sections separate when extracting education, projects, and experience', () => {
+        const result = extractSuggestedData(
+            'Education: University of Moratuwa\nSkills: JavaScript, React\nProject: REST API\nExperience: Software Engineer Intern'
+        );
+
+        expect(result.education).toEqual(['Education: University of Moratuwa']);
+        expect(result.projects).toEqual(['Project: REST API']);
+        expect(result.experience).toEqual(['Experience: Software Engineer Intern']);
+    });
+
     test('does not invent skills from empty or unrelated text', () => {
         const result = extractSuggestedData('Jane Doe\nCurriculum Vitae');
         expect(result.skills).toEqual([]);
