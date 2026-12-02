@@ -60,13 +60,15 @@ const isValidWebsite = (website) => {
 };
 
 // ─── POSTGRESQL AUTH STORAGE ──────────────────────────────────────────────────
-const pool = new Pool({
-    user: process.env.DB_USER || 'postgres',
-    host: process.env.DB_HOST || 'localhost',
-    database: process.env.DB_NAME || 'auth_db',
-    password: process.env.DB_PASSWORD || 'password',
-    port: process.env.DB_PORT || 5432,
-});
+const pool = new Pool(process.env.DATABASE_URL
+    ? { connectionString: process.env.DATABASE_URL }
+    : {
+        user: process.env.DB_USER || 'postgres',
+        host: process.env.DB_HOST || 'localhost',
+        database: process.env.DB_NAME || 'auth_db',
+        password: process.env.DB_PASSWORD || 'password',
+        port: process.env.DB_PORT || 5432,
+    });
 
 let pgReady = false;
 const initPg = async () => {
@@ -1246,6 +1248,7 @@ app.post(['/api/assessments/:assessmentId/submit', '/assessments/:assessmentId/s
 
 // ─── INTERNSHIP ROUTES ───────────────────────────────────────────────────────
 app.get(['/api/internships', '/internships', '/api/events'], async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Persistent internship storage unavailable' });
     const { category, search, workMode, applicantOrigin } = req.query;
     let results = await getInternships();
 
@@ -1277,6 +1280,7 @@ app.get(['/api/internships', '/internships', '/api/events'], async (req, res) =>
 });
 
 app.get(['/api/internships/:id', '/internships/:id', '/api/events/:id'], async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Persistent internship storage unavailable' });
     const internship = await findInternship(req.params.id);
     if (!internship) return res.status(404).json({ error: 'Internship not found' });
     res.json(internship);
