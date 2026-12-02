@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Microservices Ticketing Platform",
   "engines": {
-    "node": "26.x"
+    "node": ">=20.19.0 <21"
   },
   "scripts": {
     "start": "node start-dev.js",
