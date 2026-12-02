@@ -1,4 +1,5 @@
 ﻿const express = require('express');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
@@ -10,12 +11,19 @@ const {
     assertAttemptInProgress,
     assertCandidateInvited,
     assertDeadlineOpen,
+    calculateAttemptDeadline,
     deadlineHasPassed,
     ownsInternship,
     prepareSubmission,
     safeQuestions,
     validateAssessmentDraft
 } = require('../services/assessment-service/assessment');
+const {
+    MockInterviewError,
+    answerCurrentQuestion,
+    createMockInterview,
+    mockInterviewView
+} = require('../services/assessment-service/mock-interview');
 const {
     buildLearningTasks,
     findMissingSkills,
@@ -28,17 +36,20 @@ const {
 const { Pool } = require('pg');
 const { createCorsMiddleware } = require('../shared/cors');
 const { buildMetrics } = require('../services/analytics-service/metrics');
+const {
+    buildGitHubAuthorizationUrl,
+    importGitHubPublicPortfolio
+} = require('../shared/github-oauth');
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
 app.use(createCorsMiddleware());
 
 const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET) {
-    throw new Error('JWT_SECRET is required');
-}
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '2h';
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/event_db';
+const FRONTEND_URL = process.env.FRONTEND_URL
+    || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173');
 const isValidWebsite = (website) => {
     try {
         const url = new URL(website);
@@ -78,6 +89,7 @@ const initPg = async () => {
         pgReady = true;
     } catch (e) {
         pgReady = false;
+        console.error('Unified API PostgreSQL initialization failed:', e.message);
     }
 };
 initPg();
@@ -122,7 +134,7 @@ const internshipSchema = new mongoose.Schema({
     duration: { type: String, default: '6 Months' },
     country: { type: String, default: 'Sri Lanka' },
     city: { type: String, default: 'Colombo' },
-    verified: { type: Boolean, default: true },
+    verified: { type: Boolean, default: false },
     featured: { type: Boolean, default: false },
     available: { type: Number, required: true },
     capacity: { type: Number, required: true },
@@ -134,7 +146,7 @@ const internshipSchema = new mongoose.Schema({
     website: { type: String, default: '' },
     companyEmail: { type: String, default: '' },
     companyPhone: { type: String, default: '' },
-    isVerifiedCompany: { type: Boolean, default: true }
+    isVerifiedCompany: { type: Boolean, default: false }
 }, { timestamps: true });
 
 let Internship;
@@ -157,18 +169,26 @@ const INITIAL_INTERNSHIPS = [
     { id: 8, title: 'Growth Tech & Full Stack Engineering Intern', company: 'VelocityGlobal', category: 'Full Stack', price: 0, isForeignCompany: false, location: 'Colombo, Sri Lanka', workMode: 'Online (Remote)', eligibleApplicants: 'Global (Foreign & Local)', stipend: 'LKR 110,000 / mo', stipendCurrency: 'LKR', duration: '6 Months', country: 'Sri Lanka', city: 'Colombo', verified: true, featured: false, available: 5, capacity: 5, date: '2026-08-30', skills: ['Node.js', 'Vue.js', 'GraphQL', 'MongoDB', 'AWS Lambda'], description: 'Develop data-driven marketing technologies.', website: 'https://velocityglobal.io', companyEmail: 'careers@velocityglobal.io', companyPhone: '+94 11 750 0900', isVerifiedCompany: true }
 ];
 
+for (const internship of INITIAL_INTERNSHIPS) {
+    internship.verified = false;
+    internship.isVerifiedCompany = false;
+}
+
 const memoryInternships = JSON.parse(JSON.stringify(INITIAL_INTERNSHIPS));
 
 const initMongo = async () => {
     try {
         await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 2000 });
-        mongoReady = true;
         const count = await Internship.countDocuments();
         if (count === 0) {
             await Internship.insertMany(INITIAL_INTERNSHIPS);
         }
+        await Internship.updateMany({}, { $set: { verified: false, isVerifiedCompany: false } });
+        await Promise.all([GitHubPortfolio.init(), GitHubOAuthState.init(), MockInterview.init()]);
+        mongoReady = true;
     } catch (e) {
         mongoReady = false;
+        console.error('Unified API MongoDB initialization failed:', e.message);
     }
 };
 initMongo();
@@ -235,6 +255,30 @@ const CandidateProfile = mongoose.models.CandidateProfile || mongoose.model('Can
     updatedAt: { type: Date, default: Date.now }
 }, { strict: true }));
 
+const GitHubPortfolio = mongoose.models.GitHubPortfolio || mongoose.model('GitHubPortfolio', new mongoose.Schema({
+    candidateId: { type: Number, required: true, unique: true },
+    githubLogin: { type: String, required: true, maxlength: 100 },
+    repositories: [{
+        githubRepositoryId: { type: Number, required: true },
+        name: { type: String, required: true, maxlength: 100 },
+        fullName: { type: String, required: true, maxlength: 200 },
+        description: { type: String, default: '', maxlength: 1000 },
+        url: { type: String, required: true, maxlength: 500 },
+        language: { type: String, default: '', maxlength: 100 },
+        stars: { type: Number, default: 0 },
+        selected: { type: Boolean, default: false },
+        contributionDetails: { type: String, default: '', maxlength: 2000 }
+    }]
+}, { timestamps: true }));
+
+const GitHubOAuthState = mongoose.models.GitHubOAuthState || mongoose.model('GitHubOAuthState', new mongoose.Schema({
+    stateHash: { type: String, required: true, unique: true },
+    candidateId: { type: Number, required: true },
+    expiresAt: { type: Date, required: true },
+    consumedAt: { type: Date, default: null }
+}, { timestamps: true }));
+GitHubOAuthState.schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
 const MatchResult = mongoose.models.MatchResult || mongoose.model('MatchResult', new mongoose.Schema({
     candidateId: { type: Number, required: true, index: true },
     internshipId: { type: Number, required: true },
@@ -286,6 +330,7 @@ const Assessment = mongoose.models.Assessment || mongoose.model('Assessment', ne
     title: { type: String, required: true, maxlength: 120 },
     description: { type: String, default: '', maxlength: 2000 },
     deadlineAt: { type: Date, required: true },
+    durationMinutes: { type: Number, min: 5, max: 240, default: 60 },
     questions: { type: [assessmentQuestionSchema], required: true }
 }, { timestamps: true }));
 
@@ -309,8 +354,26 @@ const AssessmentAttempt = mongoose.models.AssessmentAttempt || mongoose.model('A
 
 AssessmentAttempt.schema.index({ assessmentId: 1, candidateId: 1 }, { unique: true });
 
+const MockInterview = mongoose.models.MockInterviewPractice || mongoose.model('MockInterviewPractice', new mongoose.Schema({
+    candidateId: { type: Number, required: true, index: true },
+    targetRole: { type: String, required: true, maxlength: 120 },
+    status: { type: String, enum: ['in_progress', 'completed'], default: 'in_progress' },
+    currentQuestionIndex: { type: Number, default: 0 },
+    questions: [{
+        questionId: { type: String, required: true },
+        competency: { type: String, required: true },
+        prompt: { type: String, required: true },
+        answer: { type: String, default: '' },
+        feedback: { type: String, default: '' }
+    }],
+    completedAt: { type: Date, default: null }
+}, { timestamps: true }));
+
 // ─── MIDDLEWARE ──────────────────────────────────────────────────────────────
 const authenticate = (req, res, next) => {
+    if (!JWT_SECRET) {
+        return res.status(503).json({ error: 'Authentication is unavailable because JWT_SECRET is not configured' });
+    }
     const authHeader = req.headers.authorization || '';
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : authHeader;
 
@@ -363,8 +426,8 @@ app.get(['/api/health', '/health'], async (req, res) => {
 });
 
 app.get(['/api/metrics', '/metrics'], async (req, res) => {
-    const internships = await getInternships();
     if (!mongoReady) return res.status(503).json({ error: 'Persistent application storage unavailable' });
+    const internships = await getInternships();
     const applications = await Application.find().lean();
     res.json(buildMetrics(internships, applications));
 });
@@ -372,6 +435,10 @@ app.get(['/api/metrics', '/metrics'], async (req, res) => {
 // ─── AUTH ROUTES ─────────────────────────────────────────────────────────────
 app.post(['/api/auth/:action', '/auth/:action'], async (req, res) => {
     const action = req.params.action;
+    if (!JWT_SECRET) {
+        return res.status(503).json({ error: 'Authentication is unavailable because JWT_SECRET is not configured' });
+    }
+    if (!pgReady) return res.status(503).json({ error: 'Persistent PostgreSQL auth storage is unavailable' });
     
     if (action === 'register') {
         const email = String(req.body.email || '').trim().toLowerCase();
@@ -398,10 +465,10 @@ app.post(['/api/auth/:action', '/auth/:action'], async (req, res) => {
 
         if (role === 'company') {
             if (!website) {
-                return res.status(400).json({ error: 'Official company website link is required to verify authenticity' });
+                return res.status(400).json({ error: 'Company website is required' });
             }
             if (!phone) {
-                return res.status(400).json({ error: 'Official company contact/phone number is required' });
+                return res.status(400).json({ error: 'Company contact phone number is required' });
             }
             if (!name) {
                 return res.status(400).json({ error: 'Company name is required' });
@@ -599,6 +666,125 @@ app.patch(['/api/profiles/me', '/profiles/me'], authenticate, requireRole('candi
     res.json(profile);
 });
 
+const githubConfigured = () => Boolean(
+    process.env.GITHUB_CLIENT_ID
+    && process.env.GITHUB_CLIENT_SECRET
+    && process.env.GITHUB_OAUTH_CALLBACK_URL
+    && FRONTEND_URL
+);
+const githubReturnUrl = (result) => {
+    const url = new URL('/career-profile', FRONTEND_URL);
+    url.searchParams.set('github', result);
+    return url.toString();
+};
+
+app.get(['/api/github/connect', '/github/connect'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'GitHub portfolio storage unavailable' });
+    if (!githubConfigured()) return res.status(503).json({ error: 'GitHub portfolio import is not configured' });
+    try {
+        const state = crypto.randomBytes(32).toString('hex');
+        await GitHubOAuthState.create({
+            stateHash: crypto.createHash('sha256').update(state).digest('hex'),
+            candidateId: req.user.userId,
+            expiresAt: new Date(Date.now() + 5 * 60 * 1000)
+        });
+        res.json({
+            authorizationUrl: buildGitHubAuthorizationUrl(
+                process.env.GITHUB_CLIENT_ID,
+                process.env.GITHUB_OAUTH_CALLBACK_URL,
+                state
+            )
+        });
+    } catch (error) {
+        console.error('Unable to create GitHub authorization state:', error.message);
+        res.status(503).json({ error: 'Unable to start GitHub authorization' });
+    }
+});
+
+app.get(['/api/github/oauth/callback', '/github/oauth/callback'], async (req, res) => {
+    if (!githubConfigured()) return res.status(503).send('GitHub OAuth is not configured for this deployment');
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    if (!state || state.length > 200) return res.redirect(githubReturnUrl('invalid'));
+    try {
+        const stateHash = crypto.createHash('sha256').update(state).digest('hex');
+        const authorization = await GitHubOAuthState.findOneAndUpdate(
+            { stateHash, expiresAt: { $gt: new Date() }, consumedAt: null },
+            { $set: { consumedAt: new Date() } },
+            { new: true }
+        ).lean();
+        if (!authorization) return res.redirect(githubReturnUrl('invalid'));
+        if (req.query.error) return res.redirect(githubReturnUrl('denied'));
+        const code = typeof req.query.code === 'string' ? req.query.code : '';
+        if (!code || code.length > 2000) return res.redirect(githubReturnUrl('invalid'));
+
+        const imported = await importGitHubPublicPortfolio(code, {
+            clientId: process.env.GITHUB_CLIENT_ID,
+            clientSecret: process.env.GITHUB_CLIENT_SECRET,
+            callbackUrl: process.env.GITHUB_OAUTH_CALLBACK_URL
+        });
+        const existing = await GitHubPortfolio.findOne({ candidateId: authorization.candidateId }).lean();
+        const previousRepositories = new Map((existing?.repositories || [])
+            .map((repository) => [repository.githubRepositoryId, repository]));
+        const repositories = imported.repositories.map((repository) => {
+            const previous = previousRepositories.get(repository.githubRepositoryId);
+            return previous ? {
+                ...repository,
+                selected: previous.selected,
+                contributionDetails: previous.contributionDetails
+            } : repository;
+        });
+        await GitHubPortfolio.findOneAndUpdate(
+            { candidateId: authorization.candidateId },
+            { $set: { githubLogin: imported.githubLogin, repositories } },
+            { upsert: true, new: true, runValidators: true }
+        );
+        res.redirect(githubReturnUrl('connected'));
+    } catch (error) {
+        console.error('GitHub portfolio import failed:', error.message);
+        res.redirect(githubReturnUrl('failed'));
+    }
+});
+
+app.get(['/api/github/portfolio', '/github/portfolio'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'GitHub portfolio storage unavailable' });
+    const portfolio = await GitHubPortfolio.findOne({ candidateId: req.user.userId }).lean();
+    res.json(portfolio ? {
+        githubLogin: portfolio.githubLogin,
+        repositories: portfolio.repositories,
+        updatedAt: portfolio.updatedAt
+    } : null);
+});
+
+app.patch(['/api/github/portfolio/repositories/:repositoryId', '/github/portfolio/repositories/:repositoryId'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'GitHub portfolio storage unavailable' });
+    const repositoryId = Number(req.params.repositoryId);
+    const { selected, contributionDetails } = req.body || {};
+    if (!Number.isSafeInteger(repositoryId) || repositoryId < 1
+        || typeof selected !== 'boolean'
+        || typeof contributionDetails !== 'string'
+        || contributionDetails.length > 2000) {
+        return res.status(400).json({ error: 'Repository selection or contribution details are invalid' });
+    }
+    const portfolio = await GitHubPortfolio.findOne({ candidateId: req.user.userId });
+    if (!portfolio) return res.status(404).json({ error: 'GitHub portfolio not found' });
+    const repository = portfolio.repositories.find((item) => item.githubRepositoryId === repositoryId);
+    if (!repository) return res.status(404).json({ error: 'Repository not found in your portfolio' });
+    repository.selected = selected;
+    repository.contributionDetails = contributionDetails.trim();
+    await portfolio.save();
+    res.json({
+        githubLogin: portfolio.githubLogin,
+        repositories: portfolio.repositories,
+        updatedAt: portfolio.updatedAt
+    });
+});
+
+app.delete(['/api/github/portfolio', '/github/portfolio'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'GitHub portfolio storage unavailable' });
+    await GitHubPortfolio.deleteOne({ candidateId: req.user.userId });
+    res.status(204).end();
+});
+
 // ─── DETERMINISTIC MATCHING ROUTES ───────────────────────────────────────────
 app.post(['/api/matches', '/matches'], authenticate, requireRole('candidate'), async (req, res) => {
     if (!mongoReady) return res.status(503).json({ error: 'Matching storage unavailable' });
@@ -745,6 +931,7 @@ const toCandidateAssessment = (assessment) => ({
     title: assessment.title,
     description: assessment.description,
     deadlineAt: assessment.deadlineAt,
+    durationMinutes: assessment.durationMinutes || 60,
     questions: safeQuestions(assessment.questions)
 });
 
@@ -758,6 +945,74 @@ const toCandidateAttempt = (attempt, assessment) => ({
     maxScore: attempt.maxScore,
     questionResults: attempt.questionResults,
     assessment: toCandidateAssessment(assessment)
+});
+
+app.get(['/api/mock-interviews', '/mock-interviews'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Mock interview storage unavailable' });
+    const interviews = await MockInterview.find({ candidateId: req.user.userId }).sort({ createdAt: -1 }).lean();
+    res.json(interviews.map(mockInterviewView));
+});
+
+app.post(['/api/mock-interviews', '/mock-interviews'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Mock interview storage unavailable' });
+    try {
+        const interview = await MockInterview.create({
+            candidateId: req.user.userId,
+            ...createMockInterview((req.body || {}).targetRole)
+        });
+        res.status(201).json(mockInterviewView(interview));
+    } catch (error) {
+        if (error instanceof MockInterviewError) return res.status(error.status).json({ error: error.message });
+        throw error;
+    }
+});
+
+app.get(['/api/mock-interviews/:interviewId', '/mock-interviews/:interviewId'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Mock interview storage unavailable' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.interviewId)) {
+        return res.status(404).json({ error: 'Practice interview not found' });
+    }
+    const interview = await MockInterview.findOne({
+        _id: req.params.interviewId,
+        candidateId: req.user.userId
+    }).lean();
+    if (!interview) return res.status(404).json({ error: 'Practice interview not found' });
+    res.json(mockInterviewView(interview));
+});
+
+app.post(['/api/mock-interviews/:interviewId/answers', '/mock-interviews/:interviewId/answers'], authenticate, requireRole('candidate'), async (req, res) => {
+    if (!mongoReady) return res.status(503).json({ error: 'Mock interview storage unavailable' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.interviewId)) {
+        return res.status(404).json({ error: 'Practice interview not found' });
+    }
+    const interview = await MockInterview.findOne({
+        _id: req.params.interviewId,
+        candidateId: req.user.userId
+    }).lean();
+    if (!interview) return res.status(404).json({ error: 'Practice interview not found' });
+    try {
+        const questionIndex = interview.currentQuestionIndex;
+        const updatedState = answerCurrentQuestion(interview, (req.body || {}).answer);
+        const changes = {
+            [`questions.${questionIndex}.answer`]: updatedState.questions[questionIndex].answer,
+            [`questions.${questionIndex}.feedback`]: updatedState.questions[questionIndex].feedback,
+            currentQuestionIndex: updatedState.currentQuestionIndex
+        };
+        if (updatedState.status === 'completed') {
+            changes.status = updatedState.status;
+            changes.completedAt = updatedState.completedAt;
+        }
+        const updated = await MockInterview.findOneAndUpdate(
+            { _id: interview._id, candidateId: req.user.userId, status: 'in_progress', currentQuestionIndex: questionIndex },
+            { $set: changes },
+            { new: true, runValidators: true }
+        ).lean();
+        if (!updated) return res.status(409).json({ error: 'This question was already answered. Reload the interview.' });
+        res.json(mockInterviewView(updated));
+    } catch (error) {
+        if (error instanceof MockInterviewError) return res.status(error.status).json({ error: error.message });
+        throw error;
+    }
 });
 
 app.get(['/api/company/internships', '/company/internships'], authenticate, requireRole('company'), async (req, res) => {
@@ -793,6 +1048,7 @@ app.post(['/api/assessments', '/assessments'], authenticate, requireRole('compan
         title: body.title.trim(),
         description: body.description.trim(),
         deadlineAt: new Date(body.deadlineAt),
+        durationMinutes: body.durationMinutes || 60,
         questions: body.questions
     });
     res.status(201).json({
@@ -800,6 +1056,7 @@ app.post(['/api/assessments', '/assessments'], authenticate, requireRole('compan
         title: assessment.title,
         internshipId: assessment.internshipId,
         deadlineAt: assessment.deadlineAt,
+        durationMinutes: assessment.durationMinutes,
         invitedCandidates: assessment.candidateIds.length,
         questionCount: assessment.questions.length
     });
@@ -821,6 +1078,7 @@ app.get(['/api/assessments/company', '/assessments/company'], authenticate, requ
         internshipId: assessment.internshipId,
         title: assessment.title,
         deadlineAt: assessment.deadlineAt,
+        durationMinutes: assessment.durationMinutes || 60,
         invitedCandidates: assessment.candidateIds.length,
         submissions: (attemptsByAssessment.get(String(assessment._id)) || []).map((attempt) => ({
             candidateId: attempt.candidateId,
@@ -857,9 +1115,11 @@ app.get(['/api/assessments/me', '/assessments/me'], authenticate, requireRole('c
             title: assessment.title,
             description: assessment.description,
             deadlineAt: assessment.deadlineAt,
+            durationMinutes: assessment.durationMinutes || 60,
             status,
             score: attempt?.score ?? null,
-            maxScore: attempt?.maxScore ?? null
+            maxScore: attempt?.maxScore ?? null,
+            questionResults: attempt?.status === 'submitted' ? attempt.questionResults : []
         };
     }));
     res.json(results);
@@ -883,11 +1143,13 @@ app.post(['/api/assessments/:assessmentId/attempts', '/assessments/:assessmentId
             assertAttemptInProgress(attempt);
             return res.json(toCandidateAttempt(attempt, assessment));
         }
+        const startedAt = new Date();
         try {
             attempt = await AssessmentAttempt.create({
                 assessmentId: assessment._id,
                 candidateId: req.user.userId,
-                deadlineAt: assessment.deadlineAt
+                startedAt,
+                deadlineAt: calculateAttemptDeadline(assessment, startedAt)
             });
         } catch (error) {
             if (error.code !== 11000) throw error;
@@ -1053,7 +1315,7 @@ app.post(['/api/internships', '/internships'], authenticate, requireRole('compan
         website,
         companyEmail,
         companyPhone,
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     };
 
     if (mongoReady) {

@@ -206,7 +206,8 @@ app.get('/api/notifications', authenticate, async (req, res) => {
 app.get('/api/profiles/me', authenticate, async (req, res) => {
     try {
         const response = await axios.get(`${SERVICES.cv}/profiles/me`, {
-            params: { userId: req.user.userId }
+            params: { fallbackName: req.user.name },
+            headers: { authorization: req.headers.authorization }
         });
         res.status(response.status).json(response.data);
     } catch (err) {
@@ -217,7 +218,7 @@ app.get('/api/profiles/me', authenticate, async (req, res) => {
 app.get('/api/profiles/me/cv', authenticate, async (req, res) => {
     try {
         const response = await axios.get(`${SERVICES.cv}/profiles/me/cv`, {
-            params: { userId: req.user.userId }
+            headers: { authorization: req.headers.authorization }
         });
         res.status(response.status).json(response.data);
     } catch (err) {
@@ -228,7 +229,7 @@ app.get('/api/profiles/me/cv', authenticate, async (req, res) => {
 app.post('/api/profiles/me/cv', authenticate, requireRole('candidate'), async (req, res) => {
     try {
         const response = await axios.post(`${SERVICES.cv}/profiles/me/cv`, req.body, {
-            params: { userId: req.user.userId }
+            headers: { authorization: req.headers.authorization }
         });
         res.status(response.status).json(response.data);
     } catch (err) {
@@ -239,7 +240,7 @@ app.post('/api/profiles/me/cv', authenticate, requireRole('candidate'), async (r
 app.patch('/api/profiles/me', authenticate, requireRole('candidate'), async (req, res) => {
     try {
         const response = await axios.patch(`${SERVICES.cv}/profiles/me`, req.body, {
-            params: { userId: req.user.userId }
+            headers: { authorization: req.headers.authorization }
         });
         res.status(response.status).json(response.data);
     } catch (err) {
@@ -250,7 +251,7 @@ app.patch('/api/profiles/me', authenticate, requireRole('candidate'), async (req
 app.get('/api/profiles/me/cv/:cvId/download', authenticate, async (req, res) => {
     try {
         const response = await axios.get(`${SERVICES.cv}/profiles/me/cv/${req.params.cvId}/download`, {
-            params: { userId: req.user.userId },
+            headers: { authorization: req.headers.authorization },
             responseType: 'arraybuffer'
         });
         res.setHeader('Content-Type', response.headers['content-type'] || 'application/pdf');
@@ -261,11 +262,73 @@ app.get('/api/profiles/me/cv/:cvId/download', authenticate, async (req, res) => 
     }
 });
 
+app.get('/api/github/connect', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.cv}/github/connect`, {
+            headers: { authorization: req.headers.authorization }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'GitHub Portfolio Service Error');
+    }
+});
+
+app.get('/api/github/oauth/callback', async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.cv}/github/oauth/callback`, {
+            params: req.query,
+            maxRedirects: 0,
+            validateStatus: (status) => status >= 200 && status < 400
+        });
+        if (response.status >= 300 && response.status < 400 && response.headers.location) {
+            return res.redirect(response.status, response.headers.location);
+        }
+        res.status(response.status).send(response.data);
+    } catch (err) {
+        forwardError(res, err, 'GitHub Portfolio Service Error');
+    }
+});
+
+app.get('/api/github/portfolio', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.cv}/github/portfolio`, {
+            headers: { authorization: req.headers.authorization }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'GitHub Portfolio Service Error');
+    }
+});
+
+app.patch('/api/github/portfolio/repositories/:repositoryId', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.patch(
+            `${SERVICES.cv}/github/portfolio/repositories/${req.params.repositoryId}`,
+            req.body,
+            { headers: { authorization: req.headers.authorization } }
+        );
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'GitHub Portfolio Service Error');
+    }
+});
+
+app.delete('/api/github/portfolio', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.delete(`${SERVICES.cv}/github/portfolio`, {
+            headers: { authorization: req.headers.authorization }
+        });
+        res.status(response.status).end();
+    } catch (err) {
+        forwardError(res, err, 'GitHub Portfolio Service Error');
+    }
+});
+
 // ─── Internship Matching Routes ──────────────────────────────────────────────
 app.get('/api/matches/me', authenticate, requireRole('candidate'), async (req, res) => {
     try {
         const response = await axios.get(`${SERVICES.matching}/matches/me`, {
-            params: { candidateId: req.user.userId }
+            headers: { authorization: req.headers.authorization }
         });
         res.status(response.status).json(response.data);
     } catch (err) {
@@ -280,16 +343,8 @@ app.post('/api/matches', authenticate, requireRole('candidate'), async (req, res
     }
 
     try {
-        const profileResponse = await axios.get(`${SERVICES.cv}/profiles/me`, {
-            params: { userId: req.user.userId }
-        });
-        const profile = profileResponse.data || {};
-        const profileConfirmed = Boolean(profile.confirmedAt);
-        const response = await axios.post(`${SERVICES.matching}/matches`, {
-            candidateId: req.user.userId,
-            internshipId,
-            confirmedSkills: profileConfirmed && Array.isArray(profile.skills) ? profile.skills : [],
-            profileConfirmed
+        const response = await axios.post(`${SERVICES.matching}/matches`, { internshipId }, {
+            headers: { authorization: req.headers.authorization }
         });
         res.status(response.status).json(response.data);
     } catch (err) {
@@ -301,7 +356,7 @@ app.post('/api/matches', authenticate, requireRole('candidate'), async (req, res
 app.get('/api/roadmaps/me', authenticate, requireRole('candidate'), async (req, res) => {
     try {
         const response = await axios.get(`${SERVICES.matching}/roadmaps/me`, {
-            params: { candidateId: req.user.userId }
+            headers: { authorization: req.headers.authorization }
         });
         res.status(response.status).json(response.data);
     } catch (err) {
@@ -311,15 +366,8 @@ app.get('/api/roadmaps/me', authenticate, requireRole('candidate'), async (req, 
 
 app.post('/api/roadmaps', authenticate, requireRole('candidate'), async (req, res) => {
     try {
-        const profileResponse = await axios.get(`${SERVICES.cv}/profiles/me`, {
-            params: { userId: req.user.userId }
-        });
-        const profile = profileResponse.data || {};
-        const response = await axios.post(`${SERVICES.matching}/roadmaps`, {
-            ...req.body,
-            candidateId: req.user.userId,
-            confirmedSkills: Array.isArray(profile.skills) ? profile.skills : [],
-            profileConfirmed: Boolean(profile.confirmedAt)
+        const response = await axios.post(`${SERVICES.matching}/roadmaps`, req.body, {
+            headers: { authorization: req.headers.authorization }
         });
         res.status(response.status).json(response.data);
     } catch (err) {
@@ -331,7 +379,8 @@ app.patch('/api/roadmaps/:roadmapId/tasks/:taskId', authenticate, requireRole('c
     try {
         const response = await axios.patch(
             `${SERVICES.matching}/roadmaps/${req.params.roadmapId}/tasks/${req.params.taskId}`,
-            { candidateId: req.user.userId, changes: req.body.changes }
+            { changes: req.body.changes },
+            { headers: { authorization: req.headers.authorization } }
         );
         res.status(response.status).json(response.data);
     } catch (err) {
@@ -408,6 +457,52 @@ app.post('/api/assessments/:assessmentId/submit', authenticate, requireRole('can
         res.status(response.status).json(response.data);
     } catch (err) {
         forwardError(res, err, 'Assessment Service Error');
+    }
+});
+
+app.get('/api/mock-interviews', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.assessments}/mock-interviews`, {
+            headers: { authorization: req.headers.authorization }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Mock Interview Service Error');
+    }
+});
+
+app.post('/api/mock-interviews', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.post(`${SERVICES.assessments}/mock-interviews`, req.body, {
+            headers: { authorization: req.headers.authorization }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Mock Interview Service Error');
+    }
+});
+
+app.get('/api/mock-interviews/:interviewId', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.assessments}/mock-interviews/${req.params.interviewId}`, {
+            headers: { authorization: req.headers.authorization }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Mock Interview Service Error');
+    }
+});
+
+app.post('/api/mock-interviews/:interviewId/answers', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.post(
+            `${SERVICES.assessments}/mock-interviews/${req.params.interviewId}/answers`,
+            { answer: (req.body || {}).answer },
+            { headers: { authorization: req.headers.authorization } }
+        );
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Mock Interview Service Error');
     }
 });
 
