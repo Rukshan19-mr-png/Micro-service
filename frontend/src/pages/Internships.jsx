@@ -2,7 +2,7 @@
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { Search, Briefcase, MapPin, Loader2, Zap, BadgeCheck, CheckCircle2, Globe, Building2, DollarSign, Laptop, Users, Filter, ExternalLink, ShieldCheck, Phone } from 'lucide-react';
+import { Search, Briefcase, MapPin, Loader2, Zap, CheckCircle2, Globe, Building2, DollarSign, Laptop, Users, Filter, ExternalLink, ShieldCheck, Phone } from 'lucide-react';
 import StatusBanner from '../components/StatusBanner';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
@@ -202,7 +202,7 @@ const Internships = ({ onOpenAuth }) => {
         {loading ? (
           <div className="flex flex-col items-center justify-center py-24 text-slate-500">
             <Loader2 className="w-10 h-10 animate-spin mb-4 text-indigo-500" />
-            <p className="font-medium">Loading verified opportunities...</p>
+            <p className="font-medium">Loading internship opportunities...</p>
           </div>
         ) : filteredInternships.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-slate-400 bg-white rounded-3xl border border-slate-100 border-dashed">
@@ -259,7 +259,7 @@ const Internships = ({ onOpenAuth }) => {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline mt-0.5 transition-colors"
-                              title="Visit official company website to verify authenticity"
+                              title="Visit the company website and verify its authenticity independently"
                             >
                               <Globe size={11} />
                               <span className="truncate max-w-[150px]">{internship.website.replace(/^https?:\/\/(www\.)?/, '')}</span>
@@ -271,10 +271,9 @@ const Internships = ({ onOpenAuth }) => {
                         </div>
                       </div>
                       
-                      <div className="flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full flex-shrink-0" title="Authenticity verified employer with official domain">
-                        <BadgeCheck size={13} className="text-emerald-600" />
-                        <span>Verified</span>
-                      </div>
+                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800" title="This company has not been independently verified by the platform">
+                        Not verified
+                      </span>
                     </div>
 
                     {/* Stipend Banner */}

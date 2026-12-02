@@ -13,6 +13,7 @@ import CareerProfile from './pages/CareerProfile';
 import CandidateDashboard from './pages/CandidateDashboard';
 import CandidateAssessments from './pages/CandidateAssessments';
 import CompanyAssessments from './pages/CompanyAssessments';
+import MockInterview from './pages/MockInterview';
 
 const AppContent = () => {
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -30,6 +31,7 @@ const AppContent = () => {
           <Route path="/career-profile" element={<CareerProfile />} />
           <Route path="/candidate-dashboard" element={<CandidateDashboard />} />
           <Route path="/assessments" element={<CandidateAssessments />} />
+          <Route path="/mock-interview" element={<MockInterview />} />
           <Route path="/company-assessments" element={<CompanyAssessments />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="*" element={<Navigate to="/" replace />} />

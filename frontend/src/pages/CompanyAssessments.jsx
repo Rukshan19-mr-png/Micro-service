@@ -22,6 +22,7 @@ const CompanyAssessments = () => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [deadlineAt, setDeadlineAt] = useState('');
+  const [durationMinutes, setDurationMinutes] = useState(60);
   const [questions, setQuestions] = useState([createQuestion()]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -83,12 +84,14 @@ const CompanyAssessments = () => {
         title: title.trim(),
         description: description.trim(),
         deadlineAt: new Date(deadlineAt).toISOString(),
+        durationMinutes: Number(durationMinutes),
         questions: assessmentQuestions
       }, authHeader());
       setAssessments((current) => [response.data, ...current]);
       setTitle('');
       setDescription('');
       setDeadlineAt('');
+      setDurationMinutes(60);
       setQuestions([createQuestion()]);
       setNotice(`Assessment created and sent to ${response.data.invitedCandidates} internship applicant(s).`);
     } catch (requestError) {
@@ -151,6 +154,18 @@ const CompanyAssessments = () => {
                     min={new Date().toISOString().slice(0, 16)}
                     value={deadlineAt}
                     onChange={(event) => setDeadlineAt(event.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 p-3 font-normal"
+                  />
+                </label>
+                <label className="text-sm font-semibold text-slate-700">
+                  Attempt time limit (minutes)
+                  <input
+                    required
+                    type="number"
+                    min="5"
+                    max="240"
+                    value={durationMinutes}
+                    onChange={(event) => setDurationMinutes(event.target.value)}
                     className="mt-1 w-full rounded-xl border border-slate-300 p-3 font-normal"
                   />
                 </label>
@@ -227,7 +242,7 @@ const CompanyAssessments = () => {
               <div className="flex flex-col justify-between gap-2 sm:flex-row">
                 <div>
                   <h3 className="font-bold text-slate-900">{assessment.title}</h3>
-                  <p className="text-sm text-slate-600">Invited: {assessment.invitedCandidates} · Deadline: {new Date(assessment.deadlineAt).toLocaleString()}</p>
+                  <p className="text-sm text-slate-600">Invited: {assessment.invitedCandidates} · {assessment.durationMinutes || 60} minutes · Deadline: {new Date(assessment.deadlineAt).toLocaleString()}</p>
                 </div>
                 <span className="text-sm text-slate-600">{assessment.submissions?.length || 0} attempt(s) started</span>
               </div>

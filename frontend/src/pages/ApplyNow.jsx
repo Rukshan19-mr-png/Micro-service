@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { 
   User, Mail, Phone, MapPin, Briefcase, FileText, Send, ArrowLeft, 
   CheckCircle2, ShieldCheck, Upload, CreditCard, Building2, 
-  BadgeCheck, AlertCircle, Loader2, FileCheck, Globe, ExternalLink
+  AlertCircle, Loader2, FileCheck, Globe, ExternalLink
 } from 'lucide-react';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
@@ -245,12 +245,12 @@ const ApplyNow = ({ onOpenAuth }) => {
           </div>
           <h2 className="text-3xl font-extrabold text-slate-900 mb-2">Application Submitted!</h2>
           <p className="text-slate-500 mb-6 leading-relaxed">
-            Your application for <span className="font-bold text-slate-800">{internship.title}</span> at <span className="font-bold text-slate-800">{internship.company}</span> has been received and verified.
+            Your application for <span className="font-bold text-slate-800">{internship.title}</span> at <span className="font-bold text-slate-800">{internship.company}</span> has been received.
           </p>
           <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-left mb-6 text-sm text-slate-600 space-y-1">
             <p><span className="font-semibold text-slate-800">Applicant:</span> {form.fullName}</p>
             <p><span className="font-semibold text-slate-800">CV File:</span> {cvName}</p>
-            <p><span className="font-semibold text-slate-800">Status:</span> Verified & Applied</p>
+            <p><span className="font-semibold text-slate-800">Status:</span> Applied</p>
           </div>
           <button
             onClick={() => navigate('/applications')}
@@ -291,7 +291,6 @@ const ApplyNow = ({ onOpenAuth }) => {
               <div className="flex items-center gap-2 text-indigo-100 font-semibold mb-6">
                 <Building2 size={18} />
                 <span>{internship?.company}</span>
-                {internship?.verified && <BadgeCheck size={18} className="text-amber-300" />}
               </div>
 
               <div className="space-y-3 pt-6 border-t border-white/20 text-sm text-indigo-100">
@@ -323,21 +322,21 @@ const ApplyNow = ({ onOpenAuth }) => {
               </div>
             </div>
 
-            {/* Company Authenticity Verification Box */}
             <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <h4 className="font-bold text-slate-900 flex items-center gap-2">
-                  <Building2 className="text-indigo-600 w-5 h-5" /> Verified Employer
+                  <Building2 className="text-indigo-600 w-5 h-5" />
+                  Company information
                 </h4>
-                <span className="bg-emerald-50 text-emerald-700 text-xs font-bold px-2.5 py-1 rounded-full flex items-center gap-1 border border-emerald-200">
-                  <BadgeCheck size={14} className="text-emerald-600" /> Authenticated
+                <span className="bg-amber-50 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full border border-amber-200">
+                  Not verified
                 </span>
               </div>
 
               <div className="text-sm space-y-3 pt-2 text-slate-600">
                 {internship?.website && (
                   <div>
-                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Official Company Website</span>
+                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Company website</span>
                     <a
                       href={internship.website}
                       target="_blank"
@@ -357,7 +356,7 @@ const ApplyNow = ({ onOpenAuth }) => {
                 {internship?.companyEmail && (
                   <div className="flex items-center gap-2 text-xs">
                     <Mail size={14} className="text-slate-400 flex-shrink-0" />
-                    <span className="text-slate-500">Official Email:</span>
+                    <span className="text-slate-500">Company email:</span>
                     <span className="font-medium text-slate-800 truncate">{internship.companyEmail}</span>
                   </div>
                 )}
@@ -365,13 +364,13 @@ const ApplyNow = ({ onOpenAuth }) => {
                 {internship?.companyPhone && (
                   <div className="flex items-center gap-2 text-xs">
                     <Phone size={14} className="text-slate-400 flex-shrink-0" />
-                    <span className="text-slate-500">Official Contact:</span>
+                    <span className="text-slate-500">Contact phone:</span>
                     <span className="font-medium text-slate-800">{internship.companyPhone}</span>
                   </div>
                 )}
 
-                <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-100 leading-relaxed">
-                  ✓ This employer's official website and contact credentials have been verified by the platform for candidate trust and authenticity.
+                <p className="text-[11px] text-slate-500 pt-2 border-t border-slate-100 leading-relaxed">
+                  This company has not been independently verified by SkillBridge. Verify its details before sharing sensitive information.
                 </p>
               </div>
             </div>

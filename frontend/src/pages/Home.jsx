@@ -10,7 +10,7 @@ const PLATFORM_BENEFITS = [
   {
     icon: ShieldCheck,
     title: 'Secure access',
-    description: 'JWT-powered authentication with a protected gateway and role-based routes for internship candidates and verified companies.',
+    description: 'JWT-powered authentication with a protected gateway and role-based routes for internship candidates and companies.',
   },
   {
     icon: TrendingUp,
@@ -43,7 +43,8 @@ const Home = () => {
         setApiStatus('online');
       } catch (err) {
         setApiStatus('offline');
-        setErrorMessage(err.response?.data?.error || 'Backend connection failed');
+        const apiError = err.response?.data?.error;
+        setErrorMessage(typeof apiError === 'string' ? apiError : 'Backend connection failed');
       }
     };
     fetchMetrics();

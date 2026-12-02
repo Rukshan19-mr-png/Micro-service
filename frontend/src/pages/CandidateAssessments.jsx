@@ -13,6 +13,7 @@ const CandidateAssessments = () => {
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
+  const [secondsLeft, setSecondsLeft] = useState(null);
 
   const loadAssessments = async () => {
     setLoading(true);
@@ -30,6 +31,22 @@ const CandidateAssessments = () => {
   useEffect(() => {
     if (token) loadAssessments();
   }, [token]);
+
+  useEffect(() => {
+    if (!activeAttempt) {
+      setSecondsLeft(null);
+      return undefined;
+    }
+
+    const updateTimeLeft = () => {
+      setSecondsLeft(Math.max(0, Math.ceil(
+        (new Date(activeAttempt.deadlineAt).getTime() - Date.now()) / 1000
+      )));
+    };
+    updateTimeLeft();
+    const timer = setInterval(updateTimeLeft, 1000);
+    return () => clearInterval(timer);
+  }, [activeAttempt?.deadlineAt]);
 
   if (!currentUser || !['candidate', 'student'].includes(currentUser.role)) return <Navigate to="/" replace />;
 
@@ -90,7 +107,15 @@ const CandidateAssessments = () => {
             <div>
               <h2 className="text-2xl font-bold text-slate-900">{activeAttempt.assessment.title}</h2>
               <p className="mt-1 whitespace-pre-wrap text-slate-600">{activeAttempt.assessment.description}</p>
-              <p className="mt-2 text-sm font-semibold text-amber-800">Deadline: {new Date(activeAttempt.deadlineAt).toLocaleString()}</p>
+              <p className="mt-2 text-sm font-semibold text-amber-800">
+                Time limit: {activeAttempt.assessment.durationMinutes || 60} minutes ·
+                {' '}Time remaining: {secondsLeft === null ? '--:--' : `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`}
+              </p>
+              {secondsLeft === 0 && (
+                <p role="alert" className="mt-2 text-sm font-semibold text-red-700">
+                  Your attempt time has expired. Refresh your invitations to confirm the final status.
+                </p>
+              )}
             </div>
             {activeAttempt.assessment.questions.map((question, index) => (
               <section key={question.id} className="space-y-3 rounded-xl border border-slate-200 p-4">
@@ -126,7 +151,7 @@ const CandidateAssessments = () => {
               </section>
             ))}
             <div className="flex gap-3">
-              <button type="submit" disabled={working} className="rounded-xl bg-indigo-600 px-5 py-3 font-bold text-white disabled:opacity-50">
+              <button type="submit" disabled={working || secondsLeft === 0} className="rounded-xl bg-indigo-600 px-5 py-3 font-bold text-white disabled:opacity-50">
                 {working ? 'Submitting…' : 'Submit assessment'}
               </button>
               <button type="button" disabled={working} onClick={() => setActiveAttempt(null)} className="rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700">
@@ -148,7 +173,18 @@ const CandidateAssessments = () => {
               </div>
               <div className="flex items-center gap-3">
                 {assessment.status === 'submitted' ? (
-                  <span className="font-semibold text-emerald-700">Score {assessment.score} / {assessment.maxScore}</span>
+                  <div className="text-right">
+                    <span className="font-semibold text-emerald-700">Score {assessment.score} / {assessment.maxScore}</span>
+                    {assessment.questionResults?.length > 0 && (
+                      <ul className="mt-2 space-y-1 text-xs text-slate-600">
+                        {assessment.questionResults.map((result, index) => (
+                          <li key={String(result.questionId || index)}>
+                            Question {index + 1}: {result.correct ? 'Correct' : 'Not correct'} · {result.earnedPoints} / {result.maxPoints} points
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 ) : (
                   <span className="text-sm font-semibold capitalize text-slate-600">{assessment.status.replace('_', ' ')}</span>
                 )}
