@@ -18,11 +18,14 @@ flowchart LR
     Match[Matching and roadmap service]
     Assess[Assessment service]
     Analytics[Analytics service]
+    GitHub[GitHub OAuth and public API]
     PG[(PostgreSQL server)]
     Mongo[(MongoDB server)]
 
     Browser -->|load UI| UI
     Browser -->|/api via Vite proxy in local dev| GW
+    Browser -->|OAuth consent redirect| GitHub
+    GitHub -->|/api/github/oauth/callback| GW
     GW -->|verify external JWT| Auth
     GW --> Auth
     GW --> Event
@@ -32,6 +35,8 @@ flowchart LR
     GW --> Match
     GW --> Assess
     GW --> Analytics
+    GW -->|GitHub connect and portfolio| CV
+    CV -->|transient OAuth token; public metadata only| GitHub
 
     Booking --> Event
     Booking --> Payment
@@ -64,9 +69,9 @@ All inter-service arrows above are synchronous HTTP calls. There is no message b
 | Booking | Applications in MongoDB `booking_db` | Event, Payment, Notification, CV |
 | Payment | In-memory demonstration transaction list only | None |
 | Notification | Notification records in MongoDB `notification_db` | None |
-| CV | Candidate profile, CV metadata and private GridFS files in MongoDB `cv_db` | None |
+| CV | Candidate profile, CV metadata/private GridFS files, GitHub OAuth state and selected public-repository metadata in MongoDB `cv_db` | GitHub OAuth and public repository metadata APIs |
 | Matching | Deterministic match results and learning roadmaps in MongoDB `matching_db` | Event |
-| Assessment | Assessments and candidate attempts/results in MongoDB `assessment_db` | Event and Booking |
+| Assessment | Assessments, candidate attempts/results and mock-interview practice sessions in MongoDB `assessment_db` | Event and Booking |
 | Analytics | No owned datastore | Event, Booking |
 | Gateway | No owned datastore | Auth and the routed service for each request |
 
@@ -82,8 +87,9 @@ Compose uses one MongoDB server and one PostgreSQL server. Mongo databases are l
 | `/api/bookings/*` | Booking |
 | `/api/notifications/*` | Notification |
 | `/api/profiles/*` | CV |
+| `/api/github/*` | CV (only OAuth callback is public; portfolio management requires candidate JWT) |
 | `/api/matches/*`, `/api/roadmaps/*` | Matching |
-| `/api/assessments/*` | Assessment |
+| `/api/assessments/*`, `/api/mock-interviews/*` | Assessment |
 | `/api/metrics` | Analytics |
 
 The browser uses `/api`. In Compose, Vite proxies that prefix to the Gateway container. The Gateway verifies external tokens with Auth and enforces roles on its protected routes.
@@ -92,6 +98,8 @@ The browser uses `/api`. In Compose, Vite proxies that prefix to the Gateway con
 
 - Auth signs JWTs using `JWT_SECRET`; the Gateway asks Auth to verify requests.
 - Assessment receives the bearer token and verifies it itself using the same secret.
+- GitHub linking uses a short-lived, single-use OAuth state bound to the authenticated candidate. Only public repository metadata is imported; the token is used transiently for GitHub identity lookup and is not persisted.
+- Mock interview prompts are curated and its saved feedback is deterministic coaching guidance, not AI-generated or an assessment score.
 - Most other services do not authenticate the caller. The Gateway forwards user IDs or role data after checking the external token; internal requests from Booking, Matching, Analytics and Assessment are also plain HTTP without service credentials.
 - Consequently, the current trust boundary is the internal network. Not publishing service ports in Compose reduces host exposure, but is not service-to-service authentication. A compromised container or another network participant can call unauthenticated service endpoints.
 - The Booking service's `/bookings` read endpoint can return broad application data when no filter is supplied. In Compose it is internal-only; the Gateway's user-facing route supplies the authenticated user ID.
