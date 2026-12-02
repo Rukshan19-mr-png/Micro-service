@@ -49,6 +49,10 @@ function validateAssessmentDraft(draft, now = new Date()) {
     }
     const deadline = new Date(draft.deadlineAt);
     if (!Number.isFinite(deadline.getTime()) || deadline <= now) return 'Deadline must be a valid future date';
+    if (draft.durationMinutes !== undefined
+        && (!Number.isInteger(draft.durationMinutes) || draft.durationMinutes < 5 || draft.durationMinutes > 240)) {
+        return 'Assessment duration must be an integer between 5 and 240 minutes';
+    }
     if (!Array.isArray(draft.questions) || draft.questions.length < 1 || draft.questions.length > 50) {
         return 'An assessment must contain between 1 and 50 questions';
     }
@@ -163,6 +167,12 @@ function deadlineHasPassed(deadlineAt, now = new Date()) {
     return !Number.isFinite(deadline.getTime()) || deadline <= now;
 }
 
+function calculateAttemptDeadline(assessment, startedAt = new Date()) {
+    const durationMinutes = Number.isInteger(assessment.durationMinutes) ? assessment.durationMinutes : 60;
+    const attemptDeadline = startedAt.getTime() + durationMinutes * 60 * 1000;
+    return new Date(Math.min(attemptDeadline, new Date(assessment.deadlineAt).getTime()));
+}
+
 function assertAttemptInProgress(attempt) {
     if (!attempt) throw new AssessmentError('Assessment attempt not found', 404);
     if (attempt.status !== 'in_progress') {
@@ -225,6 +235,7 @@ module.exports = {
     assertCandidateInvited,
     assertDeadlineOpen,
     deadlineHasPassed,
+    calculateAttemptDeadline,
     assertAttemptInProgress,
     prepareSubmission
 };

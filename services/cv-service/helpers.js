@@ -29,13 +29,18 @@ function validatePdfPayload({ fileName, fileData }) {
 }
 
 function extractSuggestedData(text) {
-    const safeText = String(text || '').replace(/\r/g, ' ').replace(/[^\S ]+/g, ' ').trim();
+    const safeText = String(text || '')
+        .replace(/\r\n?/g, '\n')
+        .split('\n')
+        .map((line) => line.replace(/[^\S ]+/g, ' ').trim())
+        .filter(Boolean)
+        .join('\n');
     const foundSkills = SKILLS.filter((skill) => {
         const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         return new RegExp(`\\b${escaped}\\b`, 'i').test(safeText);
     });
 
-    const lines = safeText.split(/\n| {2,}/).map((line) => line.trim()).filter(Boolean);
+    const lines = safeText.split('\n');
     const education = lines.filter((line) =>
         /\b(university|college|institute|bachelor|bsc|msc|degree|diploma)\b/i.test(line)
     ).slice(0, 5);

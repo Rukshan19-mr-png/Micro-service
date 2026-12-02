@@ -104,7 +104,7 @@ app.post('/auth/register', async (req, res) => {
     // Specific validation for company
     if (role === 'company') {
         if (!website) {
-            return res.status(400).json({ error: 'Official company website link is required to verify authenticity' });
+            return res.status(400).json({ error: 'An official company website URL is required' });
         }
         if (!phone) {
             return res.status(400).json({ error: 'Official company contact/phone number is required' });

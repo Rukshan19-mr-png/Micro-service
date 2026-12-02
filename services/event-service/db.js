@@ -18,7 +18,7 @@ const internshipSchema = new mongoose.Schema({
     duration: { type: String, default: '6 Months' },
     country: { type: String, default: 'Sri Lanka' },
     city: { type: String, default: 'Colombo' },
-    verified: { type: Boolean, default: true },
+    verified: { type: Boolean, default: false },
     featured: { type: Boolean, default: false },
     available: { type: Number, required: true },
     capacity: { type: Number, required: true },
@@ -30,7 +30,7 @@ const internshipSchema = new mongoose.Schema({
     website: { type: String, default: '' },
     companyEmail: { type: String, default: '' },
     companyPhone: { type: String, default: '' },
-    isVerifiedCompany: { type: Boolean, default: true }
+    isVerifiedCompany: { type: Boolean, default: false }
 }, { timestamps: true });
 
 const Internship = mongoose.model('Internship', internshipSchema);
@@ -46,20 +46,8 @@ const initDb = async (seedData = []) => {
         if (count === 0 && seedData.length > 0) {
             await Internship.insertMany(seedData);
             console.log(`Database seeded with ${seedData.length} initial internships.`);
-        } else if (seedData.length > 0) {
-            // Update any existing records missing official website
-            for (const item of seedData) {
-                await Internship.updateOne(
-                    { id: item.id },
-                    { $set: { 
-                        website: item.website || '',
-                        companyEmail: item.companyEmail || '',
-                        companyPhone: item.companyPhone || '',
-                        isVerifiedCompany: true
-                    } }
-                );
-            }
         }
+        await Internship.updateMany({}, { $set: { verified: false, isVerifiedCompany: false } });
         return true;
     } catch (error) {
         ready = false;

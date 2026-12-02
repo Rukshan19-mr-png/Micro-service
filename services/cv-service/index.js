@@ -1,13 +1,25 @@
 const express = require('express');
 const mongoose = require('mongoose');
+const crypto = require('crypto');
 const pdfParse = require('pdf-parse');
 const { validatePdfPayload, extractSuggestedData } = require('./helpers');
+const { createJwtAuth } = require('../../shared/jwt-auth');
+const {
+    buildGitHubAuthorizationUrl,
+    importGitHubPublicPortfolio
+} = require('../../shared/github-oauth');
 
 const app = express();
 app.use(express.json({ limit: '7mb' }));
 
 const PORT = process.env.PORT || 5007;
 const MONGO_URI = process.env.CV_MONGO_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/cv_db';
+const authenticate = createJwtAuth({ roles: ['candidate'] });
+const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID || '';
+const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET || '';
+const GITHUB_OAUTH_CALLBACK_URL = process.env.GITHUB_OAUTH_CALLBACK_URL || '';
+const FRONTEND_URL = process.env.FRONTEND_URL
+    || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173');
 
 const CVMetadata = mongoose.models.CVMetadata || mongoose.model('CVMetadata', new mongoose.Schema({
     candidateId: { type: Number, required: true, index: true },
@@ -37,13 +49,47 @@ const CandidateProfile = mongoose.models.CandidateProfile || mongoose.model('Can
     updatedAt: { type: Date, default: Date.now }
 }, { strict: true }));
 
+const GitHubPortfolio = mongoose.models.GitHubPortfolio || mongoose.model('GitHubPortfolio', new mongoose.Schema({
+    candidateId: { type: Number, required: true, unique: true },
+    githubLogin: { type: String, required: true, maxlength: 100 },
+    repositories: [{
+        githubRepositoryId: { type: Number, required: true },
+        name: { type: String, required: true, maxlength: 100 },
+        fullName: { type: String, required: true, maxlength: 200 },
+        description: { type: String, default: '', maxlength: 1000 },
+        url: { type: String, required: true, maxlength: 500 },
+        language: { type: String, default: '', maxlength: 100 },
+        stars: { type: Number, default: 0 },
+        selected: { type: Boolean, default: false },
+        contributionDetails: { type: String, default: '', maxlength: 2000 }
+    }]
+}, { timestamps: true }));
+
+const GitHubOAuthState = mongoose.models.GitHubOAuthState || mongoose.model('GitHubOAuthState', new mongoose.Schema({
+    stateHash: { type: String, required: true, unique: true },
+    candidateId: { type: Number, required: true },
+    expiresAt: { type: Date, required: true },
+    consumedAt: { type: Date, default: null }
+}, { timestamps: true }));
+GitHubOAuthState.schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
 function requireCandidateId(req, res) {
-    const userId = Number(req.query.userId);
+    const userId = Number(req.user?.userId);
     if (!Number.isInteger(userId) || userId < 1) {
         res.status(401).json({ error: 'A valid authenticated candidate is required' });
         return null;
     }
     return userId;
+}
+
+function githubReturnUrl(result) {
+    const url = new URL('/career-profile', FRONTEND_URL);
+    url.searchParams.set('github', result);
+    return url.toString();
+}
+
+function githubConfigured() {
+    return Boolean(GITHUB_CLIENT_ID && GITHUB_CLIENT_SECRET && GITHUB_OAUTH_CALLBACK_URL && FRONTEND_URL);
 }
 
 app.get('/health', (req, res) => {
@@ -55,7 +101,7 @@ app.get('/health', (req, res) => {
     });
 });
 
-app.post('/profiles/me/cv', async (req, res) => {
+app.post('/profiles/me/cv', authenticate, async (req, res) => {
     const candidateId = requireCandidateId(req, res);
     if (!candidateId) return;
 
@@ -116,7 +162,7 @@ app.post('/profiles/me/cv', async (req, res) => {
     }
 });
 
-app.get('/profiles/me/cv', async (req, res) => {
+app.get('/profiles/me/cv', authenticate, async (req, res) => {
     const candidateId = requireCandidateId(req, res);
     if (!candidateId) return;
 
@@ -132,7 +178,7 @@ app.get('/profiles/me/cv', async (req, res) => {
     })));
 });
 
-app.get('/profiles/me/cv/:cvId', async (req, res) => {
+app.get('/profiles/me/cv/:cvId', authenticate, async (req, res) => {
     const candidateId = requireCandidateId(req, res);
     if (!candidateId) return;
     if (!mongoose.Types.ObjectId.isValid(req.params.cvId)) {
@@ -148,7 +194,7 @@ app.get('/profiles/me/cv/:cvId', async (req, res) => {
     });
 });
 
-app.get('/profiles/me/cv/:cvId/download', async (req, res) => {
+app.get('/profiles/me/cv/:cvId/download', authenticate, async (req, res) => {
     const candidateId = requireCandidateId(req, res);
     if (!candidateId) return;
 
@@ -166,14 +212,14 @@ app.get('/profiles/me/cv/:cvId/download', async (req, res) => {
     }).pipe(res);
 });
 
-app.get('/profiles/me', async (req, res) => {
+app.get('/profiles/me', authenticate, async (req, res) => {
     const candidateId = requireCandidateId(req, res);
     if (!candidateId) return;
 
     const profile = await CandidateProfile.findOne({ candidateId }).lean();
     res.json(profile ? {
         candidateId: profile.candidateId,
-        fullName: profile.fullName,
+        fullName: profile.fullName || String(req.query.fallbackName || '').trim().slice(0, 200),
         education: profile.education,
         skills: profile.skills,
         projects: profile.projects,
@@ -181,7 +227,7 @@ app.get('/profiles/me', async (req, res) => {
         confirmedAt: profile.confirmedAt
     } : {
         candidateId,
-        fullName: '',
+        fullName: String(req.query.fallbackName || '').trim().slice(0, 200),
         education: [],
         skills: [],
         projects: [],
@@ -190,7 +236,7 @@ app.get('/profiles/me', async (req, res) => {
     });
 });
 
-app.patch('/profiles/me', async (req, res) => {
+app.patch('/profiles/me', authenticate, async (req, res) => {
     const candidateId = requireCandidateId(req, res);
     if (!candidateId) return;
 
@@ -226,8 +272,121 @@ app.patch('/profiles/me', async (req, res) => {
     });
 });
 
+app.get('/github/connect', authenticate, async (req, res) => {
+    const candidateId = requireCandidateId(req, res);
+    if (!candidateId) return;
+    if (!githubConfigured()) {
+        return res.status(503).json({ error: 'GitHub portfolio import is not configured' });
+    }
+
+    try {
+        const state = crypto.randomBytes(32).toString('hex');
+        await GitHubOAuthState.create({
+            stateHash: crypto.createHash('sha256').update(state).digest('hex'),
+            candidateId,
+            expiresAt: new Date(Date.now() + 5 * 60 * 1000)
+        });
+        res.json({ authorizationUrl: buildGitHubAuthorizationUrl(GITHUB_CLIENT_ID, GITHUB_OAUTH_CALLBACK_URL, state) });
+    } catch (error) {
+        console.error('Unable to create GitHub authorization state:', error.message);
+        res.status(503).json({ error: 'Unable to start GitHub authorization' });
+    }
+});
+
+app.get('/github/oauth/callback', async (req, res) => {
+    if (!githubConfigured()) return res.status(503).send('GitHub OAuth is not configured for this deployment');
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    if (!state || state.length > 200) return res.redirect(githubReturnUrl('invalid'));
+
+    try {
+        const stateHash = crypto.createHash('sha256').update(state).digest('hex');
+        const authorization = await GitHubOAuthState.findOneAndUpdate(
+            { stateHash, expiresAt: { $gt: new Date() }, consumedAt: null },
+            { $set: { consumedAt: new Date() } },
+            { new: true }
+        ).lean();
+        if (!authorization) return res.redirect(githubReturnUrl('invalid'));
+        if (req.query.error) return res.redirect(githubReturnUrl('denied'));
+        const code = typeof req.query.code === 'string' ? req.query.code : '';
+        if (!code || code.length > 2000) return res.redirect(githubReturnUrl('invalid'));
+
+        const imported = await importGitHubPublicPortfolio(code, {
+            clientId: GITHUB_CLIENT_ID,
+            clientSecret: GITHUB_CLIENT_SECRET,
+            callbackUrl: GITHUB_OAUTH_CALLBACK_URL
+        });
+        const existing = await GitHubPortfolio.findOne({ candidateId: authorization.candidateId }).lean();
+        const existingByRepositoryId = new Map((existing?.repositories || [])
+            .map((repository) => [repository.githubRepositoryId, repository]));
+        const repositories = imported.repositories.map((repository) => {
+            const previous = existingByRepositoryId.get(repository.githubRepositoryId);
+            return previous ? {
+                ...repository,
+                selected: previous.selected,
+                contributionDetails: previous.contributionDetails
+            } : repository;
+        });
+        await GitHubPortfolio.findOneAndUpdate(
+            { candidateId: authorization.candidateId },
+            { $set: { githubLogin: imported.githubLogin, repositories } },
+            { upsert: true, new: true, runValidators: true }
+        );
+        res.redirect(githubReturnUrl('connected'));
+    } catch (error) {
+        console.error('GitHub portfolio import failed:', error.message);
+        res.redirect(githubReturnUrl('failed'));
+    }
+});
+
+app.get('/github/portfolio', authenticate, async (req, res) => {
+    const candidateId = requireCandidateId(req, res);
+    if (!candidateId) return;
+    const portfolio = await GitHubPortfolio.findOne({ candidateId }).lean();
+    res.json(portfolio ? {
+        githubLogin: portfolio.githubLogin,
+        repositories: portfolio.repositories,
+        updatedAt: portfolio.updatedAt
+    } : null);
+});
+
+app.patch('/github/portfolio/repositories/:repositoryId', authenticate, async (req, res) => {
+    const candidateId = requireCandidateId(req, res);
+    if (!candidateId) return;
+    const repositoryId = Number(req.params.repositoryId);
+    const { selected, contributionDetails } = req.body || {};
+    if (!Number.isSafeInteger(repositoryId) || repositoryId < 1
+        || typeof selected !== 'boolean'
+        || typeof contributionDetails !== 'string'
+        || contributionDetails.length > 2000) {
+        return res.status(400).json({ error: 'Repository selection or contribution details are invalid' });
+    }
+
+    const portfolio = await GitHubPortfolio.findOne({ candidateId });
+    if (!portfolio) return res.status(404).json({ error: 'GitHub portfolio not found' });
+    const repository = portfolio.repositories.find((item) => item.githubRepositoryId === repositoryId);
+    if (!repository) return res.status(404).json({ error: 'Repository not found in your portfolio' });
+    repository.selected = selected;
+    repository.contributionDetails = contributionDetails.trim();
+    await portfolio.save();
+    res.json({
+        githubLogin: portfolio.githubLogin,
+        repositories: portfolio.repositories,
+        updatedAt: portfolio.updatedAt
+    });
+});
+
+app.delete('/github/portfolio', authenticate, async (req, res) => {
+    const candidateId = requireCandidateId(req, res);
+    if (!candidateId) return;
+    await GitHubPortfolio.deleteOne({ candidateId });
+    res.status(204).end();
+});
+
 mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 3000 })
-    .then(() => app.listen(PORT, () => console.log(`CV Service running on port ${PORT}`)))
+    .then(async () => {
+        await Promise.all([GitHubPortfolio.init(), GitHubOAuthState.init()]);
+        app.listen(PORT, () => console.log(`CV Service running on port ${PORT}`));
+    })
     .catch((error) => {
         console.error('MongoDB unavailable. Refusing to start CV service:', error.message);
         process.exit(1);

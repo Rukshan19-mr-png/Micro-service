@@ -7,12 +7,19 @@ const {
     assertAttemptInProgress,
     assertCandidateInvited,
     assertDeadlineOpen,
+    calculateAttemptDeadline,
     deadlineHasPassed,
     ownsInternship,
     prepareSubmission,
     safeQuestions,
     validateAssessmentDraft
 } = require('./assessment');
+const {
+    MockInterviewError,
+    answerCurrentQuestion,
+    createMockInterview,
+    mockInterviewView
+} = require('./mock-interview');
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -44,6 +51,7 @@ const Assessment = mongoose.models.Assessment || mongoose.model('Assessment', ne
     title: { type: String, required: true, maxlength: 120 },
     description: { type: String, default: '', maxlength: 2000 },
     deadlineAt: { type: Date, required: true },
+    durationMinutes: { type: Number, min: 5, max: 240, default: 60 },
     questions: { type: [questionSchema], required: true }
 }, { timestamps: true }));
 
@@ -66,6 +74,21 @@ const Attempt = mongoose.models.AssessmentAttempt || mongoose.model('AssessmentA
 }, { timestamps: true }));
 
 Attempt.schema.index({ assessmentId: 1, candidateId: 1 }, { unique: true });
+
+const MockInterview = mongoose.models.MockInterviewPractice || mongoose.model('MockInterviewPractice', new mongoose.Schema({
+    candidateId: { type: Number, required: true, index: true },
+    targetRole: { type: String, required: true, maxlength: 120 },
+    status: { type: String, enum: ['in_progress', 'completed'], default: 'in_progress' },
+    currentQuestionIndex: { type: Number, default: 0 },
+    questions: [{
+        questionId: { type: String, required: true },
+        competency: { type: String, required: true },
+        prompt: { type: String, required: true },
+        answer: { type: String, default: '' },
+        feedback: { type: String, default: '' }
+    }],
+    completedAt: { type: Date, default: null }
+}, { timestamps: true }));
 
 function validUserId(value) {
     const userId = Number(value);
@@ -101,6 +124,7 @@ function candidateAssessmentView(assessment) {
         title: assessment.title,
         description: assessment.description,
         deadlineAt: assessment.deadlineAt,
+        durationMinutes: assessment.durationMinutes || 60,
         questions: safeQuestions(assessment.questions)
     };
 }
@@ -121,6 +145,7 @@ function attemptView(attempt, assessment) {
 
 function handleAssessmentError(res, error) {
     if (error instanceof AssessmentError) return res.status(error.status).json({ error: error.message });
+    if (error instanceof MockInterviewError) return res.status(error.status).json({ error: error.message });
     if (error.response?.status === 404) return res.status(404).json({ error: 'Internship not found' });
     if (error.code === 'ECONNABORTED' || error.code === 'ECONNREFUSED') {
         return res.status(503).json({ error: 'Assessment dependencies are unavailable' });
@@ -171,6 +196,7 @@ app.post('/assessments', authenticate, requireRole('company'), async (req, res) 
             title: body.title.trim(),
             description: body.description.trim(),
             deadlineAt: new Date(body.deadlineAt),
+            durationMinutes: body.durationMinutes || 60,
             questions: body.questions
         });
         res.status(201).json({
@@ -178,6 +204,7 @@ app.post('/assessments', authenticate, requireRole('company'), async (req, res) 
             title: assessment.title,
             internshipId: assessment.internshipId,
             deadlineAt: assessment.deadlineAt,
+            durationMinutes: assessment.durationMinutes,
             invitedCandidates: assessment.candidateIds.length,
             questionCount: assessment.questions.length
         });
@@ -204,6 +231,7 @@ app.get('/assessments/company', authenticate, requireRole('company'), async (req
             internshipId: assessment.internshipId,
             title: assessment.title,
             deadlineAt: assessment.deadlineAt,
+            durationMinutes: assessment.durationMinutes || 60,
             invitedCandidates: assessment.candidateIds.length,
             submissions: (attemptsByAssessment.get(String(assessment._id)) || []).map((attempt) => ({
                 candidateId: attempt.candidateId,
@@ -244,9 +272,11 @@ app.get('/assessments/me', authenticate, requireRole('candidate'), async (req, r
                 title: assessment.title,
                 description: assessment.description,
                 deadlineAt: assessment.deadlineAt,
+                durationMinutes: assessment.durationMinutes || 60,
                 status,
                 score: attempt?.score ?? null,
-                maxScore: attempt?.maxScore ?? null
+                maxScore: attempt?.maxScore ?? null,
+                questionResults: attempt?.status === 'submitted' ? attempt.questionResults : []
             };
         }));
         res.json(results);
@@ -276,11 +306,13 @@ app.post('/assessments/:assessmentId/attempts', authenticate, requireRole('candi
             return res.json(attemptView(attempt, assessment));
         }
 
+        const startedAt = new Date();
         try {
             attempt = await Attempt.create({
                 assessmentId: assessment._id,
                 candidateId,
-                deadlineAt: assessment.deadlineAt
+                startedAt,
+                deadlineAt: calculateAttemptDeadline(assessment, startedAt)
             });
         } catch (error) {
             if (error.code !== 11000) throw error;
@@ -372,9 +404,87 @@ app.post('/assessments/:assessmentId/submit', authenticate, requireRole('candida
     }
 });
 
+app.get('/mock-interviews', authenticate, requireRole('candidate'), async (req, res) => {
+    const candidateId = validUserId(req.user.userId);
+    if (!candidateId) return res.status(400).json({ error: 'Authenticated candidate identity is required' });
+    try {
+        const interviews = await MockInterview.find({ candidateId }).sort({ createdAt: -1 }).lean();
+        res.json(interviews.map(mockInterviewView));
+    } catch (error) {
+        handleAssessmentError(res, error);
+    }
+});
+
+app.post('/mock-interviews', authenticate, requireRole('candidate'), async (req, res) => {
+    const candidateId = validUserId(req.user.userId);
+    if (!candidateId) return res.status(400).json({ error: 'Authenticated candidate identity is required' });
+    try {
+        const interview = await MockInterview.create({
+            candidateId,
+            ...createMockInterview((req.body || {}).targetRole)
+        });
+        res.status(201).json(mockInterviewView(interview));
+    } catch (error) {
+        handleAssessmentError(res, error);
+    }
+});
+
+app.get('/mock-interviews/:interviewId', authenticate, requireRole('candidate'), async (req, res) => {
+    const candidateId = validUserId(req.user.userId);
+    if (!candidateId) return res.status(400).json({ error: 'Authenticated candidate identity is required' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.interviewId)) {
+        return res.status(404).json({ error: 'Practice interview not found' });
+    }
+    try {
+        const interview = await MockInterview.findOne({
+            _id: req.params.interviewId,
+            candidateId
+        }).lean();
+        if (!interview) return res.status(404).json({ error: 'Practice interview not found' });
+        res.json(mockInterviewView(interview));
+    } catch (error) {
+        handleAssessmentError(res, error);
+    }
+});
+
+app.post('/mock-interviews/:interviewId/answers', authenticate, requireRole('candidate'), async (req, res) => {
+    const candidateId = validUserId(req.user.userId);
+    if (!candidateId) return res.status(400).json({ error: 'Authenticated candidate identity is required' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.interviewId)) {
+        return res.status(404).json({ error: 'Practice interview not found' });
+    }
+    try {
+        const interview = await MockInterview.findOne({
+            _id: req.params.interviewId,
+            candidateId
+        }).lean();
+        if (!interview) return res.status(404).json({ error: 'Practice interview not found' });
+        const questionIndex = interview.currentQuestionIndex;
+        const updatedState = answerCurrentQuestion(interview, (req.body || {}).answer);
+        const changes = {
+            [`questions.${questionIndex}.answer`]: updatedState.questions[questionIndex].answer,
+            [`questions.${questionIndex}.feedback`]: updatedState.questions[questionIndex].feedback,
+            currentQuestionIndex: updatedState.currentQuestionIndex
+        };
+        if (updatedState.status === 'completed') {
+            changes.status = updatedState.status;
+            changes.completedAt = updatedState.completedAt;
+        }
+        const updated = await MockInterview.findOneAndUpdate(
+            { _id: interview._id, candidateId, status: 'in_progress', currentQuestionIndex: questionIndex },
+            { $set: changes },
+            { new: true, runValidators: true }
+        ).lean();
+        if (!updated) return res.status(409).json({ error: 'This question was already answered. Reload the interview.' });
+        res.json(mockInterviewView(updated));
+    } catch (error) {
+        handleAssessmentError(res, error);
+    }
+});
+
 mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 3000 })
     .then(async () => {
-        await Promise.all([Assessment.init(), Attempt.init()]);
+        await Promise.all([Assessment.init(), Attempt.init(), MockInterview.init()]);
         app.listen(PORT, () => console.log(`Assessment Service running on port ${PORT}`));
     })
     .catch((error) => {

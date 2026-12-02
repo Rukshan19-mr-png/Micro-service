@@ -1,6 +1,7 @@
 const express = require('express');
 const axios = require('axios');
 const mongoose = require('mongoose');
+const { createJwtAuth } = require('../../shared/jwt-auth');
 const { calculateMatch } = require('./matching');
 const {
     buildLearningTasks,
@@ -18,6 +19,8 @@ app.use(express.json({ limit: '1mb' }));
 const PORT = process.env.PORT || 5008;
 const MONGO_URI = process.env.MATCHING_MONGO_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/matching_db';
 const EVENT_SERVICE_URL = process.env.EVENT_SERVICE_URL || 'http://localhost:5002';
+const CV_SERVICE_URL = process.env.CV_SERVICE_URL || 'http://localhost:5007';
+const authenticateCandidate = createJwtAuth({ roles: ['candidate'] });
 const configuredTimeout = Number(process.env.SERVICE_REQUEST_TIMEOUT_MS);
 const SERVICE_REQUEST_TIMEOUT_MS = Number.isInteger(configuredTimeout) && configuredTimeout > 0
     ? configuredTimeout
@@ -73,25 +76,28 @@ app.get('/health', (req, res) => {
     });
 });
 
-app.post('/matches', async (req, res) => {
-    const candidateId = Number(req.body.candidateId);
+app.post('/matches', authenticateCandidate, async (req, res) => {
+    const candidateId = Number(req.user.userId);
     const internshipId = Number(req.body.internshipId);
-    const confirmedSkills = Array.isArray(req.body.confirmedSkills) ? req.body.confirmedSkills : [];
-    const profileConfirmed = req.body.profileConfirmed === true;
-
     if (!Number.isInteger(candidateId) || candidateId < 1) {
         return res.status(400).json({ error: 'Authenticated candidate identity is required' });
     }
     if (!Number.isInteger(internshipId) || internshipId < 1) {
         return res.status(400).json({ error: 'A valid internshipId is required' });
     }
-    if (!confirmedSkills.every((skill) => typeof skill === 'string')) {
-        return res.status(400).json({ error: 'Confirmed skills must be an array of strings' });
-    }
 
     try {
-        const response = await axios.get(`${EVENT_SERVICE_URL}/internships/${internshipId}`, { timeout: SERVICE_REQUEST_TIMEOUT_MS });
-        const internship = response.data;
+        const [profileResponse, internshipResponse] = await Promise.all([
+            axios.get(`${CV_SERVICE_URL}/profiles/me`, {
+                headers: { authorization: req.headers.authorization },
+                timeout: SERVICE_REQUEST_TIMEOUT_MS
+            }),
+            axios.get(`${EVENT_SERVICE_URL}/internships/${internshipId}`, { timeout: SERVICE_REQUEST_TIMEOUT_MS })
+        ]);
+        const profile = profileResponse.data || {};
+        const profileConfirmed = Boolean(profile.confirmedAt);
+        const confirmedSkills = profileConfirmed && Array.isArray(profile.skills) ? profile.skills : [];
+        const internship = internshipResponse.data;
         const requiredSkills = Array.isArray(internship.requiredSkills)
             ? internship.requiredSkills
             : (Array.isArray(internship.skills) ? internship.skills : []);
@@ -130,8 +136,8 @@ app.post('/matches', async (req, res) => {
     }
 });
 
-app.get('/matches/me', async (req, res) => {
-    const candidateId = Number(req.query.candidateId);
+app.get('/matches/me', authenticateCandidate, async (req, res) => {
+    const candidateId = Number(req.user.userId);
     if (!Number.isInteger(candidateId) || candidateId < 1) {
         return res.status(400).json({ error: 'Authenticated candidate identity is required' });
     }
@@ -153,8 +159,8 @@ app.get('/matches/me', async (req, res) => {
     })));
 });
 
-app.get('/roadmaps/me', async (req, res) => {
-    const candidateId = Number(req.query.candidateId);
+app.get('/roadmaps/me', authenticateCandidate, async (req, res) => {
+    const candidateId = Number(req.user.userId);
     if (!Number.isInteger(candidateId) || candidateId < 1) {
         return res.status(400).json({ error: 'Authenticated candidate identity is required' });
     }
@@ -168,16 +174,11 @@ app.get('/roadmaps/me', async (req, res) => {
     }
 });
 
-app.post('/roadmaps', async (req, res) => {
-    const candidateId = Number(req.body.candidateId);
+app.post('/roadmaps', authenticateCandidate, async (req, res) => {
+    const candidateId = Number(req.user.userId);
     const { internshipId, targetRole, requiredSkills } = req.body;
-    const profileConfirmed = req.body.profileConfirmed === true;
-    const confirmedSkills = req.body.confirmedSkills;
     if (!Number.isInteger(candidateId) || candidateId < 1) {
         return res.status(400).json({ error: 'Authenticated candidate identity is required' });
-    }
-    if (!profileConfirmed || !Array.isArray(confirmedSkills) || !confirmedSkills.every((skill) => typeof skill === 'string')) {
-        return res.status(409).json({ error: 'Confirm your career profile skills before creating a personalized roadmap' });
     }
 
     const fromInternship = internshipId !== undefined && internshipId !== null;
@@ -192,6 +193,15 @@ app.post('/roadmaps', async (req, res) => {
     }
 
     try {
+        const profileResponse = await axios.get(`${CV_SERVICE_URL}/profiles/me`, {
+            headers: { authorization: req.headers.authorization },
+            timeout: SERVICE_REQUEST_TIMEOUT_MS
+        });
+        const profile = profileResponse.data || {};
+        if (!profile.confirmedAt || !Array.isArray(profile.skills)) {
+            return res.status(409).json({ error: 'Confirm your career profile skills before creating a personalized roadmap' });
+        }
+
         let sourceRole = fromInternship ? '' : targetRole.trim();
         let sourceSkills = requiredSkills;
         const normalizedInternshipId = fromInternship ? Number(internshipId) : null;
@@ -210,7 +220,7 @@ app.post('/roadmaps', async (req, res) => {
             return res.status(422).json({ error: 'Role requirements exceed roadmap limits' });
         }
 
-        const missingSkills = findMissingSkills(sourceSkills, confirmedSkills);
+        const missingSkills = findMissingSkills(sourceSkills, profile.skills);
         const saved = await LearningRoadmap.create({
             candidateId,
             sourceType: fromInternship ? 'internship' : 'target_role',
@@ -230,8 +240,8 @@ app.post('/roadmaps', async (req, res) => {
     }
 });
 
-app.patch('/roadmaps/:roadmapId/tasks/:taskId', async (req, res) => {
-    const candidateId = Number(req.body.candidateId);
+app.patch('/roadmaps/:roadmapId/tasks/:taskId', authenticateCandidate, async (req, res) => {
+    const candidateId = Number(req.user.userId);
     if (!Number.isInteger(candidateId) || candidateId < 1) {
         return res.status(400).json({ error: 'Authenticated candidate identity is required' });
     }

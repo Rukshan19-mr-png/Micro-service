@@ -18,7 +18,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: true,
         available: 8, 
         capacity: 8, 
@@ -28,7 +28,7 @@ const INTERNSHIPS = [
         website: 'https://codextech.io',
         companyEmail: 'careers@codextech.io',
         companyPhone: '+94 11 214 5340',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 2, 
@@ -45,7 +45,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: true,
         available: 12, 
         capacity: 15, 
@@ -55,7 +55,7 @@ const INTERNSHIPS = [
         website: 'https://www.nexastack.io',
         companyEmail: 'careers.sl@nexastack.io',
         companyPhone: '+94 11 472 8000',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 3, 
@@ -72,7 +72,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: true,
         available: 5, 
         capacity: 5, 
@@ -82,7 +82,7 @@ const INTERNSHIPS = [
         website: 'https://datanova.lk',
         companyEmail: 'careers@datanova.lk',
         companyPhone: '+94 11 202 4500',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 4, 
@@ -99,7 +99,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: false,
         available: 6, 
         capacity: 6, 
@@ -109,7 +109,7 @@ const INTERNSHIPS = [
         website: 'https://www.orbiterp.io',
         companyEmail: 'careers.sl@orbiterp.io',
         companyPhone: '+94 11 236 4400',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 5, 
@@ -126,7 +126,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: false,
         available: 4, 
         capacity: 4, 
@@ -136,7 +136,7 @@ const INTERNSHIPS = [
         website: 'https://www.primewave.lk',
         companyEmail: 'careers@primewave.lk',
         companyPhone: '+94 77 767 8678',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 6, 
@@ -153,7 +153,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: true,
         available: 5, 
         capacity: 5, 
@@ -163,7 +163,7 @@ const INTERNSHIPS = [
         website: 'https://swiftride.lk',
         companyEmail: 'careers@swiftride.lk',
         companyPhone: '+94 11 450 7500',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 7, 
@@ -180,7 +180,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: false,
         available: 7, 
         capacity: 7, 
@@ -190,7 +190,7 @@ const INTERNSHIPS = [
         website: 'https://fluxui.io',
         companyEmail: 'careers@fluxui.io',
         companyPhone: '+94 11 472 1199',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 8, 
@@ -207,7 +207,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: false,
         available: 5, 
         capacity: 5, 
@@ -217,7 +217,7 @@ const INTERNSHIPS = [
         website: 'https://velocityglobal.io',
         companyEmail: 'careers@velocityglobal.io',
         companyPhone: '+94 11 750 0900',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 9, 
@@ -234,7 +234,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: false,
         available: 4, 
         capacity: 4, 
@@ -244,7 +244,7 @@ const INTERNSHIPS = [
         website: 'https://agilesoft.io',
         companyEmail: 'careers@agilesoft.io',
         companyPhone: '+94 11 250 8200',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 10, 
@@ -261,7 +261,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: true,
         available: 6, 
         capacity: 6, 
@@ -271,7 +271,7 @@ const INTERNSHIPS = [
         website: 'https://robologic.tech',
         companyEmail: 'careers@robologic.tech',
         companyPhone: '+94 11 266 7900',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 11, 
@@ -288,7 +288,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: false,
         available: 5, 
         capacity: 5, 
@@ -298,7 +298,7 @@ const INTERNSHIPS = [
         website: 'https://trustpay.lk',
         companyEmail: 'info@trustpay.lk',
         companyPhone: '+94 11 755 5888',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 12, 
@@ -315,7 +315,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: false,
         available: 3, 
         capacity: 3, 
@@ -325,7 +325,7 @@ const INTERNSHIPS = [
         website: 'https://shieldnet.io',
         companyEmail: 'careers@shieldnet.io',
         companyPhone: '+94 11 241 6000',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 13, 
@@ -342,7 +342,7 @@ const INTERNSHIPS = [
         duration: '3 Months',
         country: 'United Kingdom',
         city: 'London',
-        verified: true,
+        verified: false,
         featured: true,
         available: 10, 
         capacity: 10, 
@@ -352,7 +352,7 @@ const INTERNSHIPS = [
         website: 'https://apexai.tech',
         companyEmail: 'careers@apexai.tech',
         companyPhone: '+44 20 7031 3000',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 14, 
@@ -369,7 +369,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'United States',
         city: 'Austin',
-        verified: true,
+        verified: false,
         featured: false,
         available: 4, 
         capacity: 4, 
@@ -379,7 +379,7 @@ const INTERNSHIPS = [
         website: 'https://paynexus.io',
         companyEmail: 'jobs@paynexus.io',
         companyPhone: '+1 888 963 8969',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 15, 
@@ -396,7 +396,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: true,
         available: 6, 
         capacity: 8, 
@@ -406,7 +406,7 @@ const INTERNSHIPS = [
         website: 'https://www.gfeg.io',
         companyEmail: 'earlycareers@gfeg.io',
         companyPhone: '+44 20 7797 1000',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     },
     { 
         id: 16, 
@@ -423,7 +423,7 @@ const INTERNSHIPS = [
         duration: '6 Months',
         country: 'Sri Lanka',
         city: 'Colombo',
-        verified: true,
+        verified: false,
         featured: false,
         available: 5, 
         capacity: 6, 
@@ -433,7 +433,7 @@ const INTERNSHIPS = [
         website: 'https://cloudaxis.io',
         companyEmail: 'careers@cloudaxis.io',
         companyPhone: '+94 11 200 4000',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     }
 ];
 
@@ -514,7 +514,7 @@ app.post('/internships', async (req, res) => {
     const companyPhone = officialPhone;
     
     if (!title || !company || !category || !location || !description || !website || !companyEmail || !companyPhone) {
-        return res.status(400).json({ error: 'A verified company profile is required to publish an internship' });
+        return res.status(400).json({ error: 'Company name, contact details, and an official website are required to publish an internship' });
     }
 
     const currentList = await getInternships();
@@ -538,7 +538,7 @@ app.post('/internships', async (req, res) => {
         website: website || '',
         companyEmail: companyEmail || '',
         companyPhone: companyPhone || '',
-        isVerifiedCompany: true
+        isVerifiedCompany: false
     };
 
     if (db.isReady()) {
