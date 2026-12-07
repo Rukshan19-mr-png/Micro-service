@@ -2,6 +2,23 @@
 const app = express();
 app.use(express.json());
 
+function validateInternshipListing({ title, category, location, description, duration, workMode, stipend, deadline, skills, requiredSkills }) {
+    const missing = [];
+    if (!String(title || '').trim()) missing.push('title');
+    if (!String(category || '').trim()) missing.push('category');
+    if (!String(location || '').trim()) missing.push('location');
+    if (String(description || '').trim().length < 40) missing.push('responsibilities (description of at least 40 characters)');
+    if (!String(duration || '').trim()) missing.push('duration');
+    if (!String(workMode || '').trim()) missing.push('work arrangement');
+    if (!String(stipend || '').trim()) missing.push('stipend information (or explicitly state unpaid)');
+    if (!deadline || Number.isNaN(Date.parse(deadline))) missing.push('application deadline');
+    const requirements = Array.isArray(requiredSkills) && requiredSkills.length ? requiredSkills : skills;
+    if (!Array.isArray(requirements) || requirements.length === 0 || requirements.some((skill) => !String(skill || '').trim())) {
+        missing.push('required skills');
+    }
+    return missing;
+}
+
 const INTERNSHIPS = [
     { 
         id: 1, 
@@ -517,6 +534,14 @@ app.post('/internships', async (req, res) => {
         return res.status(400).json({ error: 'Company name, contact details, and an official website are required to publish an internship' });
     }
 
+    const missingListingDetails = validateInternshipListing(req.body);
+    if (missingListingDetails.length) {
+        return res.status(400).json({
+            error: 'Complete the internship listing before publishing',
+            missingFields: missingListingDetails
+        });
+    }
+
     const currentList = await getInternships();
     const newId = currentList.length > 0 ? Math.max(...currentList.map(i => i.id || 0)) + 1 : 1;
 
@@ -534,6 +559,10 @@ app.post('/internships', async (req, res) => {
         skills: Array.isArray(skills) ? skills : (skills ? String(skills).split(',').map(s => s.trim()) : []),
         requiredSkills: Array.isArray(requiredSkills) ? requiredSkills : (Array.isArray(skills) ? skills : (skills ? String(skills).split(',').map(s => s.trim()) : [])),
         preferredSkills: Array.isArray(preferredSkills) ? preferredSkills : [],
+        duration: req.body.duration,
+        workMode: req.body.workMode,
+        stipend: req.body.stipend,
+        deadline: new Date(req.body.deadline).toISOString(),
         description,
         website: website || '',
         companyEmail: companyEmail || '',
