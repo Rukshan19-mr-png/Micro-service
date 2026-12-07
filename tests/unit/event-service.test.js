@@ -65,6 +65,39 @@ function createInternshipStore(seedData) {
     return { getAll, findById, reserveSlot, releaseSlot, _store: INTERNSHIPS };
 }
 
+function validateInternshipListing({ title, category, location, description, duration, workMode, stipend, deadline, skills, requiredSkills }) {
+    const missing = [];
+    if (!String(title || '').trim()) missing.push('title');
+    if (!String(category || '').trim()) missing.push('category');
+    if (!String(location || '').trim()) missing.push('location');
+    if (String(description || '').trim().length < 40) missing.push('responsibilities (description of at least 40 characters)');
+    if (!String(duration || '').trim()) missing.push('duration');
+    if (!String(workMode || '').trim()) missing.push('work arrangement');
+    if (!String(stipend || '').trim()) missing.push('stipend information (or explicitly state unpaid)');
+    if (!deadline || Number.isNaN(Date.parse(deadline))) missing.push('application deadline');
+    const requirements = Array.isArray(requiredSkills) && requiredSkills.length ? requiredSkills : skills;
+    if (!Array.isArray(requirements) || requirements.length === 0 || requirements.some((skill) => !String(skill || '').trim())) missing.push('required skills');
+    return missing;
+}
+
+describe('Event Service — listing completeness', () => {
+    const completeListing = {
+        title: 'Software Engineering Intern', category: 'Engineering', location: 'Colombo',
+        description: 'Contribute to product features and collaborate with the engineering team.',
+        duration: '6 months', workMode: 'Hybrid', stipend: 'Unpaid', deadline: '2027-01-15',
+        skills: ['JavaScript']
+    };
+
+    test('accepts a complete listing, including explicitly unpaid roles', () => {
+        expect(validateInternshipListing(completeListing)).toEqual([]);
+    });
+
+    test('reports incomplete listing fields', () => {
+        const missing = validateInternshipListing({ ...completeListing, duration: '', stipend: '', deadline: 'invalid', skills: [] });
+        expect(missing).toEqual(expect.arrayContaining(['duration', 'stipend information (or explicitly state unpaid)', 'application deadline', 'required skills']));
+    });
+});
+
 // Seed data for tests
 const SEED = [
     { id: 1, title: 'Backend Dev Intern', company: 'TechCorp', category: 'Backend', available: 5, capacity: 5, workMode: 'Online (Remote)', eligibleApplicants: 'Global (Foreign & Local)', skills: ['Node.js', 'PostgreSQL'], location: 'Colombo' },
