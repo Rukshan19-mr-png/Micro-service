@@ -135,7 +135,11 @@ app.post('/api/internships', authenticate, requireRole('company'), async (req, r
             companyName: req.user.name,
             officialWebsite: req.user.website,
             officialEmail: req.user.email,
-            officialPhone: req.user.phone
+            officialPhone: req.user.phone,
+            duration: req.body.duration,
+            workMode: req.body.workMode,
+            stipend: req.body.stipend,
+            deadline: req.body.deadline
         });
         res.status(response.status).json(response.data);
     } catch (err) {
