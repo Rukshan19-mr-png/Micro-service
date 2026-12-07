@@ -6,7 +6,7 @@ const validPdf = Buffer.concat([
     Buffer.from('Education: University of Moratuwa\n'),
     Buffer.from('Skills: JavaScript, React, Node.js\n'),
     Buffer.from('Project: REST API with PostgreSQL\n'),
-    Buffer.from('Experience: Software Engineering Intern\n')
+    Buffer.from('Experience: Software Engineering Intern\n%%EOF\n')
 ]).toString('base64');
 
 describe('CV Service — PDF validation', () => {
@@ -40,6 +40,15 @@ describe('CV Service — PDF validation', () => {
         const result = validatePdfPayload({
             fileName: 'resume.pdf',
             fileData: Buffer.from('not a pdf').toString('base64')
+        });
+        expect(result.valid).toBe(false);
+        expect(result.status).toBe(400);
+    });
+
+    test('rejects a payload that only spoofs the PDF header', () => {
+        const result = validatePdfPayload({
+            fileName: 'resume.pdf',
+            fileData: Buffer.from('%PDF-1.4\nthis is not a complete PDF').toString('base64')
         });
         expect(result.valid).toBe(false);
         expect(result.status).toBe(400);
