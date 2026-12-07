@@ -59,6 +59,23 @@ const isValidWebsite = (website) => {
     }
 };
 
+function validateInternshipListing({ title, category, location, description, duration, workMode, stipend, deadline, skills, requiredSkills }) {
+    const missing = [];
+    if (!String(title || '').trim()) missing.push('title');
+    if (!String(category || '').trim()) missing.push('category');
+    if (!String(location || '').trim()) missing.push('location');
+    if (String(description || '').trim().length < 40) missing.push('responsibilities (description of at least 40 characters)');
+    if (!String(duration || '').trim()) missing.push('duration');
+    if (!String(workMode || '').trim()) missing.push('work arrangement');
+    if (!String(stipend || '').trim()) missing.push('stipend information (or explicitly state unpaid)');
+    if (!deadline || Number.isNaN(Date.parse(deadline))) missing.push('application deadline');
+    const requirements = Array.isArray(requiredSkills) && requiredSkills.length ? requiredSkills : skills;
+    if (!Array.isArray(requirements) || requirements.length === 0 || requirements.some((skill) => !String(skill || '').trim())) {
+        missing.push('required skills');
+    }
+    return missing;
+}
+
 // ─── POSTGRESQL AUTH STORAGE ──────────────────────────────────────────────────
 const pool = new Pool(process.env.DATABASE_URL
     ? { connectionString: process.env.DATABASE_URL }
@@ -134,6 +151,7 @@ const internshipSchema = new mongoose.Schema({
     stipend: { type: String, default: 'Competitive' },
     stipendCurrency: { type: String, default: 'LKR' },
     duration: { type: String, default: '6 Months' },
+    deadline: { type: Date, default: null },
     country: { type: String, default: 'Sri Lanka' },
     city: { type: String, default: 'Colombo' },
     verified: { type: Boolean, default: false },
@@ -1298,6 +1316,11 @@ app.post(['/api/internships', '/internships'], authenticate, requireRole('compan
         return res.status(400).json({ error: 'Your company profile must include a name, official website, email, and phone number before posting' });
     }
 
+    const missingListingDetails = validateInternshipListing(req.body);
+    if (missingListingDetails.length) {
+        return res.status(400).json({ error: 'Complete the internship listing before publishing', missingFields: missingListingDetails });
+    }
+
     const currentList = await getInternships();
     const newId = currentList.length > 0 ? Math.max(...currentList.map((i) => i.id || 0)) + 1 : 1;
 
@@ -1315,6 +1338,10 @@ app.post(['/api/internships', '/internships'], authenticate, requireRole('compan
         skills: Array.isArray(skills) ? skills : (skills ? String(skills).split(',').map((s) => s.trim()) : []),
         requiredSkills: Array.isArray(requiredSkills) ? requiredSkills : (Array.isArray(skills) ? skills : (skills ? String(skills).split(',').map((s) => s.trim()) : [])),
         preferredSkills: Array.isArray(preferredSkills) ? preferredSkills : [],
+        duration: req.body.duration,
+        workMode: req.body.workMode,
+        stipend: req.body.stipend,
+        deadline: new Date(req.body.deadline).toISOString(),
         description,
         website,
         companyEmail,
