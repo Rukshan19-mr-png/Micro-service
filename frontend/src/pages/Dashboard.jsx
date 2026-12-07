@@ -24,6 +24,10 @@ const Dashboard = () => {
     capacity: 5,
     skills: '',
     preferredSkills: '',
+    duration: '',
+    workMode: '',
+    stipend: '',
+    deadline: '',
     description: ''
   });
 
@@ -80,6 +84,10 @@ const Dashboard = () => {
         capacity: 5,
         skills: '',
         preferredSkills: '',
+        duration: '',
+        workMode: '',
+        stipend: '',
+        deadline: '',
         description: ''
       });
       fetchDashboardData();
@@ -255,6 +263,26 @@ const Dashboard = () => {
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1">Preferred Skills (comma separated)</label>
                 <input value={postForm.preferredSkills} onChange={(e) => setPostForm({ ...postForm, preferredSkills: e.target.value })} className="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Docker, AWS" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1">Duration</label>
+                  <input required value={postForm.duration} onChange={(e) => setPostForm({ ...postForm, duration: e.target.value })} className="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="e.g. 6 months" />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1">Work arrangement</label>
+                  <select required value={postForm.workMode} onChange={(e) => setPostForm({ ...postForm, workMode: e.target.value })} className="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <option value="">Select arrangement</option><option>Online (Remote)</option><option>Hybrid</option><option>Onsite</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1">Stipend</label>
+                  <input required value={postForm.stipend} onChange={(e) => setPostForm({ ...postForm, stipend: e.target.value })} className="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="e.g. LKR 80,000/month or Unpaid" />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1">Application deadline</label>
+                  <input required type="date" min={new Date().toISOString().slice(0, 10)} value={postForm.deadline} onChange={(e) => setPostForm({ ...postForm, deadline: e.target.value })} className="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none" />
+                </div>
               </div>
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1">Description</label>
