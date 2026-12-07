@@ -16,6 +16,7 @@ const internshipSchema = new mongoose.Schema({
     stipend: { type: String, default: 'Competitive' },
     stipendCurrency: { type: String, default: 'LKR' },
     duration: { type: String, default: '6 Months' },
+    deadline: { type: Date, default: null },
     country: { type: String, default: 'Sri Lanka' },
     city: { type: String, default: 'Colombo' },
     verified: { type: Boolean, default: false },
