@@ -22,7 +22,12 @@ function validatePdfPayload({ fileName, fileData }) {
     if (bytes.length > 5 * 1024 * 1024) {
         return { valid: false, status: 413, error: 'CV exceeds the 5MB size limit' };
     }
-    if (bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
+    // A filename and five-byte header are not enough to establish that the
+    // payload is a PDF. Require a PDF header near the beginning and an EOF
+    // marker near the end before passing it to the parser or GridFS.
+    const header = bytes.subarray(0, Math.min(bytes.length, 1024)).toString('latin1');
+    const trailer = bytes.subarray(Math.max(0, bytes.length - 2048)).toString('latin1');
+    if (!/^%PDF-\d\.\d/.test(header) || !/%%EOF\s*$/.test(trailer.trimEnd())) {
         return { valid: false, status: 400, error: 'The uploaded file is not a valid PDF' };
     }
     return { valid: true, bytes };
