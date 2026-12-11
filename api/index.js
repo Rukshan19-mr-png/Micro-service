@@ -44,6 +44,10 @@ const {
 const app = express();
 app.use(express.json({ limit: '10mb' }));
 app.use(createCorsMiddleware());
+app.use(async (req, res, next) => {
+    await Promise.all([ensurePgReady(), ensureMongoReady()]);
+    next();
+});
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '2h';
@@ -88,6 +92,7 @@ const pool = new Pool(process.env.DATABASE_URL
     });
 
 let pgReady = false;
+let pgInitPromise = null;
 const initPg = async () => {
     try {
         await pool.query(`
@@ -105,13 +110,34 @@ const initPg = async () => {
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         `);
+        try {
+            await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'candidate';`);
+            await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS name VARCHAR(255);`);
+            await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(100);`);
+            await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS website VARCHAR(255);`);
+            await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS university VARCHAR(255);`);
+            await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS field_of_study VARCHAR(255);`);
+            await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS location VARCHAR(255);`);
+        } catch (alterError) {
+            console.warn('Could not alter users table:', alterError.message);
+        }
         pgReady = true;
     } catch (e) {
         pgReady = false;
         console.error('Unified API PostgreSQL initialization failed:', e.message);
     }
+    return pgReady;
 };
-initPg();
+const ensurePgReady = () => {
+    if (pgReady) return Promise.resolve(true);
+    if (!pgInitPromise) {
+        pgInitPromise = initPg().finally(() => {
+            pgInitPromise = null;
+        });
+    }
+    return pgInitPromise;
+};
+ensurePgReady();
 
 async function createUser(email, password, role = 'candidate', profile = {}) {
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -177,6 +203,7 @@ try {
 }
 
 let mongoReady = false;
+let mongoInitPromise = null;
 
 const INITIAL_INTERNSHIPS = [
     { id: 1, title: 'Cloud Security & Middleware Intern', company: 'CodeX Sri Lanka', category: 'Backend', price: 0, isForeignCompany: false, location: 'Colombo, Sri Lanka', workMode: 'Online (Remote)', eligibleApplicants: 'Global (Foreign & Local)', stipend: 'LKR 120,000 / mo ($400 USD)', stipendCurrency: 'LKR', duration: '6 Months', country: 'Sri Lanka', city: 'Colombo', verified: true, featured: true, available: 8, capacity: 8, date: '2026-09-18', skills: ['Java', 'Go', 'OAuth2', 'Kubernetes', 'Ballerina'], description: 'Contribute to open-source API management and Identity Server products.', website: 'https://codextech.io', companyEmail: 'careers@codextech.io', companyPhone: '+94 11 214 5340', isVerifiedCompany: true },
@@ -198,7 +225,8 @@ const memoryInternships = JSON.parse(JSON.stringify(INITIAL_INTERNSHIPS));
 
 const initMongo = async () => {
     try {
-        await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 2000 });
+        const timeoutMs = process.env.NODE_ENV === 'test' ? 1000 : 8000;
+        await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: timeoutMs });
         const count = await Internship.countDocuments();
         if (count === 0) {
             await Internship.insertMany(INITIAL_INTERNSHIPS);
@@ -210,8 +238,18 @@ const initMongo = async () => {
         mongoReady = false;
         console.error('Unified API MongoDB initialization failed:', e.message);
     }
+    return mongoReady;
 };
-initMongo();
+const ensureMongoReady = () => {
+    if (mongoReady && mongoose.connection.readyState === 1) return Promise.resolve(true);
+    if (!mongoInitPromise) {
+        mongoInitPromise = initMongo().finally(() => {
+            mongoInitPromise = null;
+        });
+    }
+    return mongoInitPromise;
+};
+ensureMongoReady();
 
 const getInternships = async () => {
     if (mongoReady) {
