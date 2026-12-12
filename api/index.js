@@ -45,8 +45,16 @@ const app = express();
 app.use(express.json({ limit: '10mb' }));
 app.use(createCorsMiddleware());
 app.use(async (req, res, next) => {
-    await Promise.all([ensurePgReady(), ensureMongoReady()]);
-    next();
+    // Keep the health endpoint responsive when a database is unavailable. All
+    // other routes still wait for the first initialization attempt so callers
+    // receive the normal storage-specific 503 responses below.
+    if (req.path === '/health' || req.path === '/api/health') return next();
+    try {
+        await Promise.all([ensurePgReady(), ensureMongoReady()]);
+        next();
+    } catch (error) {
+        next(error);
+    }
 });
 
 const JWT_SECRET = process.env.JWT_SECRET;
