@@ -1,26 +1,36 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { ShieldCheck, TrendingUp, Rocket, ArrowRight, Zap, BadgeCheck } from 'lucide-react';
+import {
+  ArrowDown, ArrowRight, ArrowUpRight, BadgeCheck, BriefcaseBusiness, Check,
+  Code2, Globe2, Layers3, MapPin, Rocket, ShieldCheck, Sparkles, Terminal,
+  TrendingUp, Users, Zap,
+} from 'lucide-react';
 import StatusBanner from '../components/StatusBanner';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
-const PLATFORM_BENEFITS = [
+const BENEFITS = [
   {
     icon: ShieldCheck,
-    title: 'Secure access',
-    description: 'JWT-powered authentication with a protected gateway and role-based routes for internship candidates and companies.',
+    eyebrow: 'CONFIDENCE BUILT IN',
+    title: 'A profile that works harder',
+    description: 'Showcase your skills, CV and GitHub portfolio in one place, then apply with a profile that tells your story.',
+    tone: 'violet',
   },
   {
     icon: TrendingUp,
-    title: 'Performance-first',
-    description: 'Fast frontend interactions backed by microservices designed for scalable search and data throughput.',
+    eyebrow: 'YOUR NEXT STEP',
+    title: 'Find work that fits',
+    description: 'Explore roles by skill, location and work style. Get a clearer view of what each opportunity expects.',
+    tone: 'mint',
   },
   {
-    icon: Rocket,
-    title: 'Future-ready',
-    description: 'Built with expandable backend services and analytics endpoints for ongoing growth and insight.',
+    icon: Layers3,
+    eyebrow: 'ROOM TO GROW',
+    title: 'Keep learning as you go',
+    description: 'Build a practical roadmap, practise interviews and track your applications from one simple workspace.',
+    tone: 'peach',
   },
 ];
 
@@ -36,105 +46,140 @@ const Home = () => {
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    const fetchMetrics = async () => {
-      try {
-        const res = await axios.get(`${API_BASE}/metrics`);
-        setMetrics(res.data);
-        setApiStatus('online');
-      } catch (err) {
-        setApiStatus('offline');
-        const apiError = err.response?.data?.error;
-        setErrorMessage(typeof apiError === 'string' ? apiError : 'Backend connection failed');
-      }
-    };
-    fetchMetrics();
+    let active = true;
+    axios.get(`${API_BASE}/metrics`)
+      .then(({ data }) => {
+        if (active) {
+          setMetrics((current) => ({ ...current, ...data }));
+          setApiStatus('online');
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setApiStatus('offline');
+          const apiError = err.response?.data?.error;
+          setErrorMessage(typeof apiError === 'string' ? apiError : 'Live platform data is temporarily unavailable');
+        }
+      });
+    return () => { active = false; };
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="relative overflow-hidden bg-white border-b border-slate-200">
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-[0.03]"></div>
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[500px] bg-gradient-to-b from-indigo-50/80 to-transparent pointer-events-none"></div>
-        
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-24 relative z-10 text-center">
-          <div className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold text-sm mb-6 border border-indigo-100">
-            <Zap className="w-4 h-4 text-indigo-500 fill-indigo-500" />
-            <span>🇱🇰 Sri Lanka Tech & Global Remote Hub</span>
-          </div>
-          
-          <h1 className="text-5xl md:text-7xl font-extrabold text-slate-900 tracking-tight mb-8">
-            Empowering Global & Local <br className="hidden md:block" />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 animate-gradient-x">
-              Tech Internships
-            </span>
-          </h1>
-          
-          <p className="mt-4 max-w-2xl text-xl text-slate-500 mx-auto mb-10">
-            Discover opportunities at top Sri Lankan companies (CodeX, NexaStack, DataNova, OrbitERP, PrimeWave, SwiftRide) and global tech giants. Apply locally onsite or work remotely from anywhere worldwide.
-          </p>
+    <div className="overflow-hidden bg-[#f8f9ff] text-slate-950">
+      <section className="relative isolate min-h-[690px] overflow-hidden bg-[#f8f9ff]">
+        <div className="hero-grid pointer-events-none absolute inset-0 -z-10 opacity-60" />
+        <div className="pointer-events-none absolute -left-48 top-16 -z-10 h-[540px] w-[540px] rounded-full bg-violet-300/20 blur-[110px]" />
+        <div className="pointer-events-none absolute -right-28 top-8 -z-10 h-[520px] w-[520px] rounded-full bg-cyan-200/30 blur-[110px]" />
 
-          <div className="flex flex-col sm:flex-row justify-center items-center space-y-4 sm:space-y-0 sm:space-x-6">
-            <Link to="/internships" className="w-full sm:w-auto flex items-center justify-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-4 rounded-xl font-semibold shadow-lg shadow-indigo-200 hover:shadow-xl transition-all active:scale-95 text-lg">
-              <span>Explore Opportunities</span>
-              <ArrowRight className="w-5 h-5" />
-            </Link>
-            <a href="#architecture" className="w-full sm:w-auto flex items-center justify-center space-x-2 bg-white text-slate-700 hover:text-indigo-600 px-8 py-4 rounded-xl font-semibold border-2 border-slate-200 hover:border-indigo-200 hover:bg-indigo-50 transition-all active:scale-95 text-lg">
-              Explore Platform Architecture
-            </a>
-          </div>
-          
-          <div className="mt-12 max-w-sm mx-auto">
-             <StatusBanner apiStatus={apiStatus} errorMessage={errorMessage} />
-          </div>
-        </div>
-      </div>
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 pb-16 pt-16 sm:px-8 lg:min-h-[700px] lg:grid-cols-[1.08fr_.92fr] lg:gap-4 lg:px-10 lg:pb-20 lg:pt-14">
+          <div className="relative z-10 max-w-2xl">
+            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-violet-200/80 bg-white/75 px-4 py-2 text-sm font-semibold text-violet-800 shadow-sm shadow-violet-100/80 backdrop-blur">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-100 text-violet-700"><Zap className="h-3.5 w-3.5 fill-current" /></span>
+              Sri Lanka roots. Global possibilities.
+            </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-24">
-          <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm text-center">
-            <div className="text-4xl font-bold text-indigo-600 mb-2">{metrics.totalInternships || 0}</div>
-            <div className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Active Postings</div>
-          </div>
-          <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm text-center">
-            <div className="text-4xl font-bold text-purple-600 mb-2">{metrics.activeCompanies || 0}</div>
-            <div className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Companies</div>
-          </div>
-          <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm text-center">
-            <div className="text-4xl font-bold text-emerald-600 mb-2">{metrics.openSlots || 0}</div>
-            <div className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Open Slots</div>
-          </div>
-          <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm text-center">
-            <div className="text-4xl font-bold text-pink-600 mb-2">{metrics.totalStudents || 0}</div>
-            <div className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Candidates Applied</div>
-          </div>
-        </div>
+            <h1 className="max-w-3xl text-[clamp(3.1rem,6.4vw,5.9rem)] font-black leading-[.96] tracking-[-.065em] text-[#11162d]">
+              Your next big thing <span className="relative inline-block text-violet-600">starts here<span className="hero-underline absolute -bottom-2 left-1 h-3 w-[94%] -rotate-2 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400/70" /></span>
+            </h1>
+            <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600 sm:text-xl">
+              Real tech internships, ambitious teams and a clearer path into your career. Find a role that fits the way you want to grow.
+            </p>
 
-        <div id="architecture" className="text-center mb-16">
-          <h2 className="text-3xl font-bold text-slate-900 mb-4">Enterprise-Grade Architecture</h2>
-          <p className="text-lg text-slate-500 max-w-2xl mx-auto">
-            Our platform is composed of specialized microservices designed to handle high loads and provide seamless user experiences.
-          </p>
-        </div>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link to="/internships" className="group inline-flex items-center justify-center gap-3 rounded-2xl bg-[#5b43e8] px-6 py-4 text-base font-bold text-white shadow-[0_14px_30px_-12px_rgba(91,67,232,.65)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#4933d3] hover:shadow-[0_18px_34px_-12px_rgba(91,67,232,.72)] focus:outline-none focus:ring-4 focus:ring-violet-200">
+                Explore internships <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+              </Link>
+              <a href="#why-skillbridge" className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white/80 px-6 py-4 font-bold text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-white focus:outline-none focus:ring-4 focus:ring-violet-100">
+                Meet your career hub <ArrowDown className="h-4 w-4" />
+              </a>
+            </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {PLATFORM_BENEFITS.map((benefit, index) => {
-            const Icon = benefit.icon;
-            return (
-              <div key={index} className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
-                <div className="w-14 h-14 bg-indigo-50 rounded-2xl flex items-center justify-center mb-6">
-                  <Icon className="w-7 h-7 text-indigo-600" />
+            <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-medium text-slate-500">
+              <span className="inline-flex items-center gap-2"><span className="flex -space-x-2"><span className="h-7 w-7 rounded-full border-2 border-[#f8f9ff] bg-gradient-to-br from-amber-300 to-orange-400" /><span className="h-7 w-7 rounded-full border-2 border-[#f8f9ff] bg-gradient-to-br from-cyan-300 to-blue-500" /><span className="h-7 w-7 rounded-full border-2 border-[#f8f9ff] bg-gradient-to-br from-fuchsia-300 to-violet-500" /></span> Built for the next generation of tech</span>
+              <span className="hidden h-1 w-1 rounded-full bg-slate-300 sm:block" />
+              <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-violet-500" /> Colombo to anywhere</span>
+            </div>
+            <div className="mt-7 max-w-sm"><StatusBanner apiStatus={apiStatus} errorMessage={errorMessage} /></div>
+          </div>
+
+          <div className="relative mx-auto w-full max-w-[570px] lg:ml-auto lg:mr-0">
+            <div className="absolute -inset-8 -z-10 rounded-[3rem] bg-gradient-to-br from-violet-200/70 via-fuchsia-100/50 to-cyan-100/80 blur-2xl" />
+            <div className="relative rounded-[2rem] border border-white/80 bg-white/65 p-3 shadow-[0_35px_90px_-40px_rgba(54,45,120,.42)] backdrop-blur-xl sm:p-4">
+              <div className="overflow-hidden rounded-[1.45rem] border border-slate-100 bg-[#fbfbff]">
+                <div className="flex items-center justify-between border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
+                  <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-700"><BriefcaseBusiness className="h-5 w-5" /></div><div><p className="text-sm font-extrabold text-slate-900">Opportunity board</p><p className="text-xs text-slate-500">A fresh start is closer than you think</p></div></div>
+                  <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700"><span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />LIVE</span>
                 </div>
-                <h3 className="text-xl font-bold text-slate-900 mb-3">{benefit.title}</h3>
-                <p className="text-slate-500 leading-relaxed">
-                  {benefit.description}
-                </p>
+                <div className="space-y-3 p-4 sm:p-5">
+                  <div className="group rounded-2xl border border-violet-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                    <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white"><Code2 className="h-5 w-5" /></div><div><p className="font-extrabold text-slate-900">Frontend Engineer Intern</p><p className="mt-0.5 text-sm text-slate-500">Pixelwave <span className="mx-1 text-slate-300">·</span> Colombo / Hybrid</p></div></div><ArrowUpRight className="h-5 w-5 shrink-0 text-slate-400 transition group-hover:text-violet-600" /></div>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2"><span className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700">React</span><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">UI / UX</span></div><span className="text-sm font-bold text-slate-700">LKR 65k <span className="font-medium text-slate-400">/ month</span></span></div>
+                  </div>
+                  <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+                    <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 text-white"><Terminal className="h-5 w-5" /></div><div><p className="font-extrabold text-slate-900">Software Engineering Intern</p><p className="mt-0.5 text-sm text-slate-500">Northstar Labs <span className="mx-1 text-slate-300">·</span> Remote</p></div></div><ArrowUpRight className="h-5 w-5 shrink-0 text-slate-400" /></div>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2"><span className="rounded-lg bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-700">Node.js</span><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">APIs</span></div><span className="text-sm font-bold text-slate-700">Remote <span className="font-medium text-slate-400">· Worldwide</span></span></div>
+                  </div>
+                  <Link to="/internships" className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-violet-200 bg-violet-50/50 py-3 text-sm font-bold text-violet-700 transition hover:bg-violet-50">See roles picked for you <ArrowRight className="h-4 w-4" /></Link>
+                </div>
               </div>
-            );
-          })}
+            </div>
+
+            <div className="float-card absolute -left-5 top-[19%] hidden items-center gap-3 rounded-2xl border border-white bg-white/95 px-4 py-3 shadow-xl shadow-slate-300/40 sm:flex lg:-left-12">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><BadgeCheck className="h-5 w-5" /></span><span><span className="block text-sm font-extrabold text-slate-900">Your next step</span><span className="block text-xs text-slate-500">Starts with one application</span></span>
+            </div>
+            <div className="float-card-delayed absolute -right-3 bottom-[8%] hidden items-center gap-3 rounded-2xl border border-white bg-white/95 px-4 py-3 shadow-xl shadow-slate-300/40 sm:flex lg:-right-8">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><Sparkles className="h-5 w-5" /></span><span><span className="block text-sm font-extrabold text-slate-900">Made for your growth</span><span className="block text-xs text-slate-500">Skills, practice, progress</span></span>
+            </div>
+          </div>
         </div>
-      </div>
+
+        <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-violet-200 to-transparent" />
+      </section>
+
+      <section className="relative z-10 mx-auto -mt-1 max-w-7xl px-5 pb-6 sm:px-8 lg:px-10">
+        <div className="grid grid-cols-2 gap-3 rounded-3xl border border-white bg-white/90 p-4 shadow-[0_24px_65px_-40px_rgba(36,37,76,.4)] backdrop-blur sm:grid-cols-4 sm:p-6">
+          <Metric icon={BriefcaseBusiness} value={metrics.totalInternships} label="Open opportunities" color="violet" />
+          <Metric icon={Users} value={metrics.activeCompanies} label="Hiring companies" color="blue" />
+          <Metric icon={Globe2} value={metrics.openSlots} label="Available places" color="mint" />
+          <Metric icon={Check} value={metrics.totalStudents} label="Applications started" color="amber" />
+        </div>
+      </section>
+
+      <section id="why-skillbridge" className="mx-auto max-w-7xl px-5 pb-20 pt-20 sm:px-8 lg:px-10 lg:pb-28 lg:pt-28">
+        <div className="mb-11 flex flex-col justify-between gap-5 md:mb-14 md:flex-row md:items-end">
+          <div className="max-w-2xl"><p className="mb-3 text-xs font-extrabold uppercase tracking-[.2em] text-violet-600">A launchpad for what’s next</p><h2 className="text-3xl font-black tracking-tight text-[#11162d] sm:text-4xl lg:text-5xl">More than a job board.<br className="hidden sm:block" /> Your career, in motion.</h2></div>
+          <p className="max-w-md text-base leading-7 text-slate-600">Every first step feels big. SkillBridge brings the opportunities, tools and momentum together to help you take yours.</p>
+        </div>
+        <div className="grid gap-5 md:grid-cols-3">
+          {BENEFITS.map(({ icon: Icon, eyebrow, title, description, tone }) => <article key={title} className="group rounded-3xl border border-slate-200/70 bg-white p-7 shadow-[0_10px_36px_-26px_rgba(20,20,50,.35)] transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_26px_55px_-30px_rgba(80,57,194,.25)] sm:p-8">
+            <span className={`mb-7 flex h-14 w-14 items-center justify-center rounded-2xl ${tone === 'violet' ? 'bg-violet-100 text-violet-700' : tone === 'mint' ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700'}`}><Icon className="h-6 w-6" /></span>
+            <p className="mb-3 text-[10px] font-extrabold tracking-[.18em] text-slate-400">{eyebrow}</p><h3 className="mb-3 text-xl font-extrabold tracking-tight text-slate-900">{title}</h3><p className="leading-7 text-slate-600">{description}</p>
+          </article>)}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8 lg:px-10 lg:pb-28">
+        <div className="relative overflow-hidden rounded-[2rem] bg-[#171332] px-7 py-10 text-white shadow-[0_28px_70px_-34px_rgba(39,28,105,.6)] sm:px-12 sm:py-14 lg:flex lg:items-center lg:justify-between lg:px-16">
+          <div className="absolute -right-12 -top-32 h-80 w-80 rounded-full bg-violet-600/40 blur-[85px]" /><div className="absolute -bottom-44 left-1/3 h-72 w-72 rounded-full bg-cyan-500/20 blur-[80px]" />
+          <div className="relative max-w-2xl"><p className="mb-3 text-xs font-bold uppercase tracking-[.2em] text-violet-300">Your future is a team effort</p><h2 className="text-3xl font-black tracking-tight sm:text-4xl">Ready to make your move?</h2><p className="mt-3 max-w-xl leading-7 text-slate-300">Browse opportunities and find the team that’s excited to meet you.</p></div>
+          <Link to="/internships" className="group relative mt-7 inline-flex items-center gap-3 rounded-xl bg-white px-5 py-3.5 font-extrabold text-violet-800 transition hover:-translate-y-0.5 hover:bg-violet-50 lg:mt-0">Find your opportunity <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>
+        </div>
+      </section>
     </div>
   );
+};
+
+const Metric = ({ icon: Icon, value, label, color }) => {
+  const colors = {
+    violet: 'bg-violet-100 text-violet-700',
+    blue: 'bg-blue-100 text-blue-700',
+    mint: 'bg-emerald-100 text-emerald-700',
+    amber: 'bg-amber-100 text-amber-700',
+  };
+  return <div className="flex min-w-0 items-center gap-3 px-1 py-2 sm:gap-4 sm:px-3">
+    <span className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl sm:flex ${colors[color]}`}><Icon className="h-5 w-5" /></span>
+    <span className="min-w-0"><span className="block text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">{Number(value || 0).toLocaleString()}</span><span className="block truncate text-xs font-semibold text-slate-500 sm:text-sm">{label}</span></span>
+  </div>;
 };
 
 export default Home;
