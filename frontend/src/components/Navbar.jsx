@@ -14,48 +14,48 @@ const Navbar = ({ onOpenAuth }) => {
   };
 
   return (
-    <nav className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <nav className="site-navbar sticky top-0 z-50 border-b shadow-lg shadow-slate-950/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           <div className="flex items-center space-x-2">
-            <Rocket className="w-8 h-8 text-indigo-600" />
-            <Link to="/" className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-purple-600">
+            <span className="navbar-brand-mark"><Rocket className="w-7 h-7" /></span>
+            <Link to="/" className="text-xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white via-amber-100 to-amber-300">
               NexusEvent
             </Link>
           </div>
           
-          <div className="hidden md:flex items-center space-x-6">
-            <Link to="/internships" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Browse</Link>
+          <div className="hidden md:flex items-center space-x-5 lg:space-x-6">
+            <Link to="/internships" className="navbar-link">Browse</Link>
             
             {(currentUser?.role === 'candidate' || currentUser?.role === 'student') && (
               <>
-                <Link to="/candidate-dashboard" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Dashboard</Link>
-                <Link to="/assessments" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Assessments</Link>
-                <Link to="/mock-interview" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Mock Interview</Link>
-                <Link to="/career-profile" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Career Profile</Link>
-                <Link to="/applications" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">My Applications</Link>
+                <Link to="/candidate-dashboard" className="navbar-link">Dashboard</Link>
+                <Link to="/assessments" className="navbar-link">Assessments</Link>
+                <Link to="/mock-interview" className="navbar-link">Mock Interview</Link>
+                <Link to="/career-profile" className="navbar-link">Career Profile</Link>
+                <Link to="/applications" className="navbar-link">My Applications</Link>
               </>
             )}
             
             {currentUser?.role === 'company' && (
               <>
-                <Link to="/dashboard" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Dashboard</Link>
-                <Link to="/company-assessments" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Assessments</Link>
+                <Link to="/dashboard" className="navbar-link">Dashboard</Link>
+                <Link to="/company-assessments" className="navbar-link">Assessments</Link>
               </>
             )}
 
             {currentUser ? (
-              <div className="flex items-center space-x-4">
-                <div className="flex items-center space-x-2 px-3 py-1.5 bg-slate-100 rounded-full">
-                  <User className="w-4 h-4 text-slate-500" />
-                  <span className="text-sm font-semibold text-slate-700">{currentUser.name || currentUser.email}</span>
-                  <span className="text-xs px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full font-medium capitalize">
+              <div className="flex items-center space-x-3">
+                <div className="navbar-user flex items-center space-x-2 px-3 py-1.5 rounded-full">
+                  <User className="w-4 h-4 text-amber-200" />
+                  <span className="max-w-36 truncate text-sm font-semibold text-white">{currentUser.name || currentUser.email}</span>
+                  <span className="text-xs px-2 py-0.5 bg-amber-300/15 text-amber-200 border border-amber-200/20 rounded-full font-semibold capitalize">
                     {currentUser.role === 'company' ? 'Company' : 'Candidate'}
                   </span>
                 </div>
                 <button
                   onClick={handleLogout}
-                  className="p-2 text-slate-500 hover:bg-red-50 hover:text-red-600 rounded-full transition-colors"
+                  className="navbar-icon-button p-2 rounded-full transition-colors"
                   title="Logout"
                 >
                   <LogOut className="w-5 h-5" />
@@ -64,7 +64,7 @@ const Navbar = ({ onOpenAuth }) => {
             ) : (
               <button
                 onClick={onOpenAuth}
-                className="flex items-center space-x-2 bg-indigo-600 text-white px-5 py-2 rounded-xl font-medium hover:bg-indigo-700 hover:shadow-md transition-all active:scale-95"
+                className="navbar-signin flex items-center space-x-2 px-5 py-2 rounded-xl font-bold transition-all active:scale-95"
               >
                 <LogIn className="w-4 h-4" />
                 <span>Sign In</span>
@@ -77,7 +77,7 @@ const Navbar = ({ onOpenAuth }) => {
               type="button"
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="text-slate-600 p-2"
+              className="navbar-icon-button p-2"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -87,32 +87,32 @@ const Navbar = ({ onOpenAuth }) => {
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-t border-slate-100 px-4 pt-2 pb-4 space-y-3 shadow-lg">
-          <Link to="/internships" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">Browse</Link>
+        <div className="navbar-mobile-menu md:hidden border-t px-4 pt-3 pb-4 space-y-1 shadow-lg">
+          <Link to="/internships" onClick={() => setMobileMenuOpen(false)} className="navbar-mobile-link">Browse</Link>
           
           {(currentUser?.role === 'candidate' || currentUser?.role === 'student') && (
             <>
-              <Link to="/candidate-dashboard" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">Dashboard</Link>
-              <Link to="/assessments" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">Assessments</Link>
-              <Link to="/mock-interview" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">Mock Interview</Link>
-              <Link to="/career-profile" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">Career Profile</Link>
-              <Link to="/applications" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">My Applications</Link>
+              <Link to="/candidate-dashboard" onClick={() => setMobileMenuOpen(false)} className="navbar-mobile-link">Dashboard</Link>
+              <Link to="/assessments" onClick={() => setMobileMenuOpen(false)} className="navbar-mobile-link">Assessments</Link>
+              <Link to="/mock-interview" onClick={() => setMobileMenuOpen(false)} className="navbar-mobile-link">Mock Interview</Link>
+              <Link to="/career-profile" onClick={() => setMobileMenuOpen(false)} className="navbar-mobile-link">Career Profile</Link>
+              <Link to="/applications" onClick={() => setMobileMenuOpen(false)} className="navbar-mobile-link">My Applications</Link>
             </>
           )}
           
           {currentUser?.role === 'company' && (
             <>
-              <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">Dashboard</Link>
-              <Link to="/company-assessments" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50">Assessments</Link>
+              <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="navbar-mobile-link">Dashboard</Link>
+              <Link to="/company-assessments" onClick={() => setMobileMenuOpen(false)} className="navbar-mobile-link">Assessments</Link>
             </>
           )}
           
           {currentUser ? (
-            <button onClick={() => { handleLogout(); setMobileMenuOpen(false); }} className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-red-600 hover:bg-red-50">
+            <button onClick={() => { handleLogout(); setMobileMenuOpen(false); }} className="navbar-mobile-link w-full text-left text-rose-300 hover:bg-rose-400/10">
               Logout
             </button>
           ) : (
-            <button onClick={() => { onOpenAuth(); setMobileMenuOpen(false); }} className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-indigo-600 hover:bg-indigo-50">
+            <button onClick={() => { onOpenAuth(); setMobileMenuOpen(false); }} className="navbar-mobile-link w-full text-left text-amber-200 hover:bg-amber-300/10">
               Sign In
             </button>
           )}

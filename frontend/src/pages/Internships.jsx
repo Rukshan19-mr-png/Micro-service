@@ -85,28 +85,34 @@ const Internships = ({ onOpenAuth }) => {
   const isCandidate = currentUser?.role === 'candidate' || !currentUser;
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10">
+    <div className="internships-page min-h-screen py-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <StatusBanner apiStatus={apiStatus} errorMessage={errorMessage} />
 
         {/* Header & Controls Panel */}
-        <div className="bg-white rounded-3xl p-8 shadow-sm border border-slate-100 mb-10 mt-6 space-y-6">
+        <div className="internships-controls mb-10 mt-6 space-y-5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div>
+            <div className="internships-heading relative isolate overflow-hidden rounded-3xl p-6 sm:p-8">
+              <div className="relative z-10">
               <div className="flex items-center gap-2 mb-1">
-                <span className="bg-amber-100 text-amber-900 text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
+                <span className="bg-amber-300/15 text-amber-200 border border-amber-200/20 text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
                   🇱🇰 Sri Lanka & Global Opportunities
                 </span>
-                <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
+                <span className="bg-emerald-300/15 text-emerald-200 border border-emerald-200/20 text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
                   🌐 Foreign Remote Friendly
                 </span>
               </div>
-              <h1 className="text-3xl font-extrabold text-slate-900">Explore Tech Internships</h1>
-              <p className="text-slate-500 mt-1">Discover opportunities from top Sri Lankan tech companies and global remote platforms.</p>
+              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Explore Tech Internships</h1>
+              <p className="mt-2 max-w-2xl text-slate-200">Discover opportunities from top Sri Lankan tech companies and global remote platforms.</p>
+              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-slate-300">
+                <span className="inline-flex items-center gap-1.5"><Globe size={14} className="text-amber-300" /> Local & worldwide roles</span>
+                <span className="inline-flex items-center gap-1.5"><Laptop size={14} className="text-sky-300" /> Remote, hybrid & onsite</span>
+              </div>
+              </div>
             </div>
             
             {/* Search bar */}
-            <div className="flex items-center w-full lg:w-96 bg-slate-50 p-2.5 rounded-2xl border border-slate-200 focus-within:ring-2 focus-within:ring-indigo-500 transition-all">
+            <div className="internships-search flex items-center w-full lg:w-[27rem] p-2.5 rounded-2xl border focus-within:ring-2 transition-all">
               <Search className="ml-3 text-slate-400 flex-shrink-0" size={20} />
               <input
                 type="text"
@@ -119,7 +125,7 @@ const Internships = ({ onOpenAuth }) => {
           </div>
 
           {/* Advanced Multi-Criteria Filter Bar */}
-          <div className="pt-6 border-t border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <div className="internships-filterbar grid grid-cols-1 md:grid-cols-12 gap-4 items-center rounded-3xl border p-4 sm:p-5">
             
             {/* Candidate Origin Filter */}
             <div className="md:col-span-4 bg-slate-50 p-1.5 rounded-2xl border border-slate-200 flex items-center">
@@ -129,7 +135,7 @@ const Internships = ({ onOpenAuth }) => {
               <button
                 onClick={() => setApplicantOrigin('all')}
                 className={`flex-1 py-1.5 text-xs font-bold rounded-xl transition-all ${
-                  applicantOrigin === 'all' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  applicantOrigin === 'all' ? 'bg-[#071a30] text-amber-200 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 All Roles
@@ -137,7 +143,7 @@ const Internships = ({ onOpenAuth }) => {
               <button
                 onClick={() => setApplicantOrigin('local')}
                 className={`flex-1 py-1.5 text-xs font-bold rounded-xl transition-all ${
-                  applicantOrigin === 'local' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  applicantOrigin === 'local' ? 'bg-[#071a30] text-amber-200 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 🇱🇰 Local SL
@@ -145,7 +151,7 @@ const Internships = ({ onOpenAuth }) => {
               <button
                 onClick={() => setApplicantOrigin('foreign')}
                 className={`flex-1 py-1.5 text-xs font-bold rounded-xl transition-all ${
-                  applicantOrigin === 'foreign' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  applicantOrigin === 'foreign' ? 'bg-[#071a30] text-amber-200 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 ✈️ Foreign (Online)
@@ -163,8 +169,8 @@ const Internships = ({ onOpenAuth }) => {
                   onClick={() => setSelectedWorkMode(mode)}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                     selectedWorkMode === mode
-                      ? 'border-indigo-600 bg-indigo-50 text-indigo-700 shadow-xs'
-                      : 'border-slate-200 hover:border-slate-300 bg-white text-slate-600'
+                      ? 'border-amber-400 bg-amber-50 text-amber-900 shadow-xs'
+                      : 'border-slate-200 hover:border-amber-300 bg-white text-slate-600'
                   }`}
                 >
                   {mode === 'Online' ? '🌐 Online (Remote)' : mode === 'Onsite' ? '🏢 Onsite' : mode === 'Hybrid' ? '🔀 Hybrid' : 'All Modes'}
@@ -181,9 +187,9 @@ const Internships = ({ onOpenAuth }) => {
               key={cat}
               onClick={() => setSelectedCategory(cat)}
               className={`px-4 py-2 rounded-full text-xs font-bold border transition-all ${
-                selectedCategory === cat
-                  ? 'border-slate-900 bg-slate-900 text-white shadow-md'
-                  : 'border-slate-200 hover:border-indigo-400 hover:text-indigo-600 bg-white text-slate-600'
+                  selectedCategory === cat
+                  ? 'border-[#071a30] bg-[#071a30] text-amber-200 shadow-md'
+                  : 'border-slate-200 hover:border-amber-400 hover:text-amber-800 bg-white text-slate-600'
               }`}
             >
               {cat}
@@ -217,10 +223,10 @@ const Internships = ({ onOpenAuth }) => {
               const isOnline = internship.workMode?.includes('Online') || internship.location?.includes('Remote');
               
               return (
-                <div key={internship.id} className="group bg-white rounded-3xl overflow-hidden border border-slate-100 shadow-sm hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col">
+                  <div key={internship.id} className="internship-card group bg-white rounded-3xl overflow-hidden border border-slate-100 shadow-sm hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col">
                   
                   {/* Card Header */}
-                  <div className="h-40 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 relative p-5 flex flex-col justify-between">
+                  <div className="internship-card__art h-40 relative p-5 flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
                       <span className="bg-white/15 backdrop-blur text-white text-xs font-extrabold px-3 py-1 rounded-full border border-white/20">
                         {internship.category}

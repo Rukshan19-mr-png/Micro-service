@@ -53,42 +53,294 @@ body {
   @apply antialiased text-slate-800 selection:bg-indigo-200 selection:text-indigo-900;
 }
 
-.hero-grid {
-  background-image: linear-gradient(to right, rgba(99, 82, 179, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(99, 82, 179, 0.055) 1px, transparent 1px);
-  background-size: 46px 46px;
-  mask-image: linear-gradient(to bottom, black 0%, transparent 82%);
+.site-navbar {
+  position: sticky;
+  background-color: #06172b;
+  background-image: linear-gradient(90deg, rgba(4, 17, 34, .98), rgba(4, 17, 34, .94) 55%, rgba(4, 17, 34, .9)),
+    url('/images/internship-world.jpg');
+  background-position: center 38%;
+  background-size: cover;
+  border-color: rgba(252, 211, 77, .2);
+  isolation: isolate;
 }
 
-.hero-underline {
-  animation: underline-in 700ms 450ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  transform-origin: left center;
+.site-navbar::after {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 1px;
+  content: '';
+  background: linear-gradient(90deg, transparent, rgba(251, 191, 36, .6) 25%, rgba(125, 211, 252, .35) 70%, transparent);
+  pointer-events: none;
 }
 
-.float-card {
-  animation: float 5.5s ease-in-out infinite;
+.navbar-brand-mark {
+  display: grid;
+  width: 2.35rem;
+  height: 2.35rem;
+  place-items: center;
+  color: #fcd34d;
+  filter: drop-shadow(0 0 10px rgba(251, 191, 36, .22));
+  transition: transform 250ms ease, filter 250ms ease;
 }
 
-.float-card-delayed {
-  animation: float 6s 1s ease-in-out infinite;
+.site-navbar a:hover .navbar-brand-mark {
+  transform: translateY(-2px) rotate(-7deg);
+  filter: drop-shadow(0 0 13px rgba(251, 191, 36, .55));
 }
 
-@keyframes underline-in {
-  from { transform: scaleX(0) rotate(-2deg); }
-  to { transform: scaleX(1) rotate(-2deg); }
+.navbar-link {
+  position: relative;
+  padding: .55rem .05rem;
+  color: rgba(241, 245, 249, .82);
+  font-weight: 600;
+  transition: color 180ms ease;
 }
 
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+.navbar-link::after {
+  position: absolute;
+  right: 50%;
+  bottom: .12rem;
+  left: 50%;
+  height: 2px;
+  content: '';
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fbbf24, #fde68a);
+  transition: left 180ms ease, right 180ms ease;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+.navbar-link:hover,
+.navbar-link:focus-visible { color: #fcd34d; }
+.navbar-link:hover::after,
+.navbar-link:focus-visible::after { right: 0; left: 0; }
+
+.navbar-user {
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .075);
+  box-shadow: inset 0 1px rgba(255,255,255,.06);
+}
+
+.navbar-icon-button { color: rgba(226, 232, 240, .8); }
+.navbar-icon-button:hover { background: rgba(255, 255, 255, .1); color: #fcd34d; }
+
+.navbar-signin {
+  background: linear-gradient(135deg, #fcd34d, #fbbf24);
+  color: #171717;
+  box-shadow: 0 8px 20px -10px rgba(251, 191, 36, .75);
+}
+.navbar-signin:hover { background: linear-gradient(135deg, #fde68a, #fcd34d); box-shadow: 0 10px 24px -10px rgba(251, 191, 36, .85); }
+
+.navbar-mobile-menu {
+  border-color: rgba(252, 211, 77, .18);
+  background: linear-gradient(110deg, rgba(4, 17, 34, .99), rgba(8, 30, 52, .98));
+}
+
+.navbar-mobile-link {
+  display: block;
+  border-radius: .75rem;
+  padding: .65rem .75rem;
+  color: rgba(241, 245, 249, .85);
+  font-size: 1rem;
+  font-weight: 600;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+.navbar-mobile-link:hover { color: #fcd34d; background: rgba(255, 255, 255, .07); }
+
+.internships-page {
+  background: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 42%, #eef2f7 100%);
+}
+
+.internships-heading {
+  flex: 1 1 0%;
+  background-color: #071a30;
+  background-image: linear-gradient(90deg, rgba(4, 17, 34, .96), rgba(4, 17, 34, .8) 60%, rgba(4, 17, 34, .42)),
+    url('/images/internship-world.jpg');
+  background-size: cover;
+  background-position: center 37%;
+  box-shadow: 0 22px 55px -35px rgba(4, 17, 34, .75);
+}
+
+.internships-heading::after {
+  position: absolute;
+  right: -2.5rem;
+  bottom: -5rem;
+  width: 19rem;
+  height: 12rem;
+  content: '';
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(251, 191, 36, .22), transparent 70%);
+  filter: blur(12px);
+  pointer-events: none;
+}
+
+.internships-controls { display: flex; flex-direction: column; }
+
+.internships-search {
+  background: rgba(255, 255, 255, .95);
+  border-color: rgba(255, 255, 255, .55);
+  box-shadow: 0 12px 35px -24px rgba(0, 0, 0, .55);
+}
+
+.internships-search:focus-within {
+  --tw-ring-color: rgba(251, 191, 36, .35);
+  border-color: #fbbf24;
+}
+
+.internships-filterbar {
+  background: rgba(255, 255, 255, .94);
+  border-color: rgba(203, 213, 225, .75);
+  box-shadow: 0 12px 32px -28px rgba(15, 23, 42, .48);
+}
+
+.internship-card {
+  box-shadow: 0 13px 34px -26px rgba(15, 23, 42, .45);
+}
+
+.internship-card:hover {
+  border-color: rgba(245, 158, 11, .38);
+  box-shadow: 0 27px 55px -30px rgba(7, 26, 48, .42);
+}
+
+.internship-card__art {
+  isolation: isolate;
+  background-color: #071a30;
+  background-image: linear-gradient(180deg, rgba(5, 18, 36, .22), rgba(5, 18, 36, .4) 44%, rgba(5, 18, 36, .97)),
+    url('/images/internship-world.jpg');
+  background-size: cover, 155% auto;
+  background-position: center, 56% 45%;
+  transition: background-size 500ms ease, background-position 500ms ease;
+}
+
+.internship-card:hover .internship-card__art {
+  background-size: cover, 165% auto;
+  background-position: center, 58% 45%;
+}
+
+.internship-card__art h3 { text-shadow: 0 2px 14px rgba(0, 0, 0, .65); }
+
+@media (max-width: 640px) {
+  .internships-heading {
+    background-image: linear-gradient(90deg, rgba(4, 17, 34, .92), rgba(4, 17, 34, .72)),
+      url('/images/internship-world.jpg');
+    background-position: 54% center;
   }
+  .internship-card__art {
+    background-size: cover, 210% auto;
+    background-position: center, 52% 45%;
+  }
+}
+
+.home-image-hero {
+  min-height: 620px;
+  background-color: #06172b;
+  background-image: url('/images/internship-world.jpg');
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center 44%;
+}
+
+.home-image-hero__shade {
+  background: linear-gradient(90deg, rgba(3, 12, 25, .97) 0%, rgba(3, 14, 29, .88) 37%, rgba(3, 14, 29, .43) 68%, rgba(3, 14, 29, .14) 100%),
+    linear-gradient(0deg, rgba(3, 12, 25, .5), transparent 36%);
+}
+
+.home-image-hero__glow {
+  background: radial-gradient(ellipse at 22% 50%, rgba(13, 57, 101, .28), transparent 58%),
+    linear-gradient(115deg, transparent 0 57%, rgba(251, 191, 36, .08) 70%, transparent 82%);
+}
+
+.home-image-hero__fade {
+  background: linear-gradient(180deg, transparent, #06172b 100%);
+}
+
+.status-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  max-width: 100%;
+  border: 1px solid;
+  border-radius: 999px;
+  padding: .72rem 1rem;
+  font-size: .875rem;
+  font-weight: 650;
+  line-height: 1.35;
+  box-shadow: 0 12px 28px -20px rgba(0, 0, 0, .35);
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.status-banner__dot {
+  flex: 0 0 auto;
+  width: .6rem;
+  height: .6rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.status-banner--light.status-banner--online { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
+.status-banner--light.status-banner--checking { border-color: #cbd5e1; background: white; color: #64748b; }
+.status-banner--light.status-banner--offline { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+.status-banner--dark.status-banner--online { border-color: rgba(110, 231, 183, .32); background: rgba(6, 78, 59, .42); color: #a7f3d0; backdrop-filter: blur(12px); }
+.status-banner--dark.status-banner--checking { border-color: rgba(203, 213, 225, .25); background: rgba(15, 23, 42, .5); color: #e2e8f0; backdrop-filter: blur(12px); }
+.status-banner--dark.status-banner--offline { border-color: rgba(252, 165, 165, .35); background: rgba(127, 29, 29, .42); color: #fecaca; backdrop-filter: blur(12px); }
+.status-banner--online .status-banner__dot { color: #34d399; }
+.status-banner--checking .status-banner__dot { color: #fbbf24; animation: status-pulse 1.6s ease-in-out infinite; }
+.status-banner--offline .status-banner__dot { color: #f87171; }
+
+@keyframes status-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(251, 191, 36, .14); }
+  50% { box-shadow: 0 0 0 6px rgba(251, 191, 36, .05); }
+}
+
+.home-details {
+  background: #06172b;
+}
+
+.home-details__texture {
+  background-image: linear-gradient(180deg, rgba(6, 23, 43, .94), rgba(6, 23, 43, .97)),
+    url('/images/internship-world.jpg');
+  background-size: cover;
+  background-position: center 44%;
+  opacity: 1;
+}
+
+.home-details::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  background: radial-gradient(ellipse at 15% 15%, rgba(22, 96, 147, .2), transparent 42%),
+    radial-gradient(ellipse at 88% 65%, rgba(174, 111, 18, .12), transparent 38%);
+  pointer-events: none;
+}
+
+.home-benefit-card__image {
+  background-image: url('/images/internship-world.jpg');
+  background-size: 190% auto;
+  background-repeat: no-repeat;
+  transition: background-size 500ms ease, filter 300ms ease;
+}
+
+.home-benefit-card:hover .home-benefit-card__image {
+  background-size: 205% auto;
+  filter: saturate(1.16);
+}
+
+.home-benefit-card__image--1 { background-position: 13% 43%; }
+.home-benefit-card__image--2 { background-position: 53% 44%; }
+.home-benefit-card__image--3 { background-position: 91% 45%; }
+
+@media (max-width: 640px) {
+  .home-image-hero {
+    min-height: 600px;
+    background-position: 58% center;
+  }
+  .home-image-hero__shade {
+    background: linear-gradient(90deg, rgba(3, 12, 25, .9), rgba(3, 14, 29, .66)),
+      linear-gradient(0deg, rgba(3, 12, 25, .65), transparent 65%);
+  }
+  .home-benefit-card__image { background-size: 225% auto; }
+  .home-benefit-card:hover .home-benefit-card__image { background-size: 242% auto; }
 }
