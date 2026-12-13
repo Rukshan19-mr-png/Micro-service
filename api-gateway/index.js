@@ -95,6 +95,17 @@ app.post('/api/auth/:action', async (req, res) => {
     }
 });
 
+app.get('/api/auth/verify', async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.auth}/auth/verify`, {
+            headers: { authorization: req.headers.authorization || '' }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'Auth Service Error');
+    }
+});
+
 // ─── Internship Routes ───────────────────────────────────────────────────────
 
 // Public: list all internships (with optional ?category= and ?search= filters)

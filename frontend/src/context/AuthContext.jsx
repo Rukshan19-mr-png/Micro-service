@@ -13,6 +13,47 @@ export const AuthProvider = ({ children }) => {
     localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : null
   );
 
+  useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    axios.get(`${API_BASE}/auth/verify`, {
+      headers: { authorization: `Bearer ${token}` },
+    }).then((response) => {
+      if (!active) return;
+      if (response.data?.valid && response.data.user) {
+        setCurrentUser(response.data.user);
+        localStorage.setItem('user', JSON.stringify(response.data.user));
+        return;
+      }
+      clearSession();
+    }).catch((error) => {
+      if (active && error.response?.status === 401) clearSession();
+    });
+    return () => { active = false; };
+  }, [token]);
+
+  const clearSession = () => {
+    setToken(null);
+    setCurrentUser(null);
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+  };
+
+  useEffect(() => {
+    const interceptorId = axios.interceptors?.response?.use?.(
+      (response) => response,
+      (error) => {
+        const headers = error.config?.headers || {};
+        const sentWithToken = Object.keys(headers).some((key) => key.toLowerCase() === 'authorization');
+        if (error.response?.status === 401 && sentWithToken) clearSession();
+        return Promise.reject(error);
+      }
+    );
+    return () => {
+      if (interceptorId !== undefined) axios.interceptors?.response?.eject?.(interceptorId);
+    };
+  }, []);
+
   const login = async (email, password) => {
     try {
       const cleanEmail = email.trim().toLowerCase();
@@ -50,10 +91,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    setToken(null);
-    setCurrentUser(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    clearSession();
   };
 
   const authHeader = () => {

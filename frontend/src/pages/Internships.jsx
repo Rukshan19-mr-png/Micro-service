@@ -35,8 +35,16 @@ const Internships = ({ onOpenAuth }) => {
         setApiStatus('online');
 
         if (token) {
-          const appRes = await axios.get(`${API_BASE}/bookings`, authHeader());
-          setApplications(appRes.data);
+          try {
+            const appRes = await axios.get(`${API_BASE}/bookings`, authHeader());
+            setApplications(appRes.data);
+          } catch (bookingError) {
+            if (bookingError.response?.status === 401) {
+              setApplications([]);
+              return;
+            }
+            throw bookingError;
+          }
         }
       } catch (err) {
         setApiStatus('offline');
