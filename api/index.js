@@ -36,6 +36,7 @@ const {
 const { Pool } = require('pg');
 const { createCorsMiddleware } = require('../shared/cors');
 const { buildMetrics } = require('../services/analytics-service/metrics');
+const { sendPasswordResetEmail } = require('../shared/password-reset-email');
 const {
     buildGitHubAuthorizationUrl,
     importGitHubPublicPortfolio
@@ -118,6 +119,15 @@ const initPg = async () => {
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         `);
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS password_reset_codes (
+                email VARCHAR(255) PRIMARY KEY REFERENCES users(email) ON DELETE CASCADE,
+                code_hash VARCHAR(255) NOT NULL,
+                expires_at TIMESTAMP NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+        `);
         try {
             await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'candidate';`);
             await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS name VARCHAR(255);`);
@@ -169,6 +179,53 @@ async function findUserByEmail(email) {
     }
     throw new Error('Persistent PostgreSQL auth storage is unavailable');
 }
+
+const makeResetCode = () => String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+const sendResetCode = async (email) => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { status: 400, body: { error: 'A valid email is required' } };
+    const user = await findUserByEmail(email);
+    if (!user) return { status: 200, body: { message: 'If an account exists for that email, a reset code has been sent.' } };
+    const count = await pool.query('SELECT created_at FROM password_reset_codes WHERE email = $1', [email]);
+    if (count.rows[0] && Date.now() - new Date(count.rows[0].created_at).getTime() < 60_000) {
+        return { status: 429, body: { error: 'Please wait before requesting another code.' } };
+    }
+    const code = makeResetCode();
+    const codeHash = await bcrypt.hash(code, 10);
+    await pool.query('INSERT INTO password_reset_codes (email, code_hash, expires_at, attempts, created_at) VALUES ($1, $2, NOW() + INTERVAL \'10 minutes\', 0, NOW()) ON CONFLICT (email) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, attempts = 0, created_at = NOW()', [email, codeHash]);
+    try {
+        await sendPasswordResetEmail(email, code);
+    } catch (error) {
+        await pool.query('DELETE FROM password_reset_codes WHERE email = $1', [email]);
+        throw error;
+    }
+    return { status: 200, body: { message: 'If an account exists for that email, a reset code has been sent.' } };
+};
+
+const completePasswordReset = async (email, code, password) => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) return { status: 400, body: { error: 'A valid email and 6-digit code are required' } };
+    if (password.length < 8) return { status: 400, body: { error: 'Password must be at least 8 characters' } };
+    const result = await pool.query('SELECT * FROM password_reset_codes WHERE email = $1 AND expires_at > NOW()', [email]);
+    const reset = result.rows[0];
+    if (!reset || reset.attempts >= 5) return { status: 400, body: { error: 'The code is invalid or expired. Request a new code.' } };
+    if (!await bcrypt.compare(code, reset.code_hash)) {
+        await pool.query('UPDATE password_reset_codes SET attempts = attempts + 1 WHERE email = $1', [email]);
+        return { status: 400, body: { error: 'The code is invalid or expired. Request a new code.' } };
+    }
+    const passwordHash = await bcrypt.hash(password, 10);
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        await client.query('UPDATE users SET password = $1 WHERE email = $2', [passwordHash, email]);
+        await client.query('DELETE FROM password_reset_codes WHERE email = $1', [email]);
+        await client.query('COMMIT');
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+    return { status: 200, body: { message: 'Password updated. You can now sign in.' } };
+};
 
 // ─── MONGODB INTERNSHIP STORAGE ──────────────────────────────────────────────
 const internshipSchema = new mongoose.Schema({
@@ -505,6 +562,30 @@ app.post(['/api/auth/:action', '/auth/:action'], async (req, res) => {
         return res.status(503).json({ error: 'Authentication is unavailable because JWT_SECRET is not configured' });
     }
     if (!pgReady) return res.status(503).json({ error: 'Persistent PostgreSQL auth storage is unavailable' });
+
+    if (action === 'forgot-password') {
+        try {
+            const result = await sendResetCode(String(req.body.email || '').trim().toLowerCase());
+            return res.status(result.status).json(result.body);
+        } catch (error) {
+            console.error('Password reset email request failed:', error.message);
+            return res.status(503).json({ error: 'Could not send the reset code. Please try again later.' });
+        }
+    }
+
+    if (action === 'reset-password') {
+        try {
+            const result = await completePasswordReset(
+                String(req.body.email || '').trim().toLowerCase(),
+                String(req.body.code || '').trim(),
+                String(req.body.password || '')
+            );
+            return res.status(result.status).json(result.body);
+        } catch (error) {
+            console.error('Password reset failed:', error.message);
+            return res.status(500).json({ error: 'Could not reset the password. Please try again.' });
+        }
+    }
     
     if (action === 'register') {
         const email = String(req.body.email || '').trim().toLowerCase();

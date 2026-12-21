@@ -90,6 +90,24 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const forgotPassword = async (email) => {
+    try {
+      const res = await axios.post(`${API_BASE}/auth/forgot-password`, { email: email.trim().toLowerCase() });
+      return res.data;
+    } catch (err) {
+      throw new Error(err.response?.data?.error || err.message);
+    }
+  };
+
+  const resetPassword = async (email, code, password) => {
+    try {
+      const res = await axios.post(`${API_BASE}/auth/reset-password`, { email: email.trim().toLowerCase(), code, password });
+      return res.data;
+    } catch (err) {
+      throw new Error(err.response?.data?.error || err.message);
+    }
+  };
+
   const logout = () => {
     clearSession();
   };
@@ -100,7 +118,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ token, currentUser, login, register, logout, authHeader }}>
+    <AuthContext.Provider value={{ token, currentUser, login, register, forgotPassword, resetPassword, logout, authHeader }}>
       {children}
     </AuthContext.Provider>
   );

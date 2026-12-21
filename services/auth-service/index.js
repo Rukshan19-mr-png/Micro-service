@@ -1,11 +1,13 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const app = express();
 
 app.use(express.json());
 
 const db = require('./db');
+const { sendPasswordResetEmail } = require('../../shared/password-reset-email');
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
     console.error('JWT_SECRET is required');
@@ -157,6 +159,67 @@ app.post('/auth/login', async (req, res) => {
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+app.post('/auth/forgot-password', async (req, res) => {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (!isValidEmail(email)) return res.status(400).json({ error: 'A valid email is required' });
+    try {
+        const user = await findUserByEmail(email);
+        if (user) {
+            const previous = await db.query('SELECT created_at FROM password_reset_codes WHERE email = $1', [email]);
+            if (previous.rows[0] && Date.now() - new Date(previous.rows[0].created_at).getTime() < 60_000) {
+                return res.status(429).json({ error: 'Please wait before requesting another code.' });
+            }
+            const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+            const codeHash = await bcrypt.hash(code, 10);
+            await db.query("INSERT INTO password_reset_codes (email, code_hash, expires_at, attempts, created_at) VALUES ($1, $2, NOW() + INTERVAL '10 minutes', 0, NOW()) ON CONFLICT (email) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, attempts = 0, created_at = NOW()", [email, codeHash]);
+            try {
+                await sendPasswordResetEmail(email, code);
+            } catch (error) {
+                await db.query('DELETE FROM password_reset_codes WHERE email = $1', [email]);
+                throw error;
+            }
+        }
+        return res.json({ message: 'If an account exists for that email, a reset code has been sent.' });
+    } catch (error) {
+        console.error('Password reset email request failed:', error.message);
+        return res.status(503).json({ error: 'Could not send the reset code. Please try again later.' });
+    }
+});
+
+app.post('/auth/reset-password', async (req, res) => {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const code = String(req.body.code || '').trim();
+    const password = String(req.body.password || '');
+    if (!isValidEmail(email) || !/^\d{6}$/.test(code)) return res.status(400).json({ error: 'A valid email and 6-digit code are required' });
+    if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    try {
+        const result = await db.query('SELECT * FROM password_reset_codes WHERE email = $1 AND expires_at > NOW()', [email]);
+        const reset = result.rows[0];
+        if (!reset || reset.attempts >= 5) return res.status(400).json({ error: 'The code is invalid or expired. Request a new code.' });
+        if (!await bcrypt.compare(code, reset.code_hash)) {
+            await db.query('UPDATE password_reset_codes SET attempts = attempts + 1 WHERE email = $1', [email]);
+            return res.status(400).json({ error: 'The code is invalid or expired. Request a new code.' });
+        }
+        const passwordHash = await bcrypt.hash(password, 10);
+        const client = await db.pool.connect();
+        try {
+            await client.query('BEGIN');
+            await client.query('UPDATE users SET password = $1 WHERE email = $2', [passwordHash, email]);
+            await client.query('DELETE FROM password_reset_codes WHERE email = $1', [email]);
+            await client.query('COMMIT');
+        } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+        } finally {
+            client.release();
+        }
+        return res.json({ message: 'Password updated. You can now sign in.' });
+    } catch (error) {
+        console.error('Password reset failed:', error.message);
+        return res.status(500).json({ error: 'Could not reset the password. Please try again.' });
     }
 });
 

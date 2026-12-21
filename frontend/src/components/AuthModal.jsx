@@ -3,11 +3,15 @@ import { useAuth } from '../context/AuthContext';
 import { X, Loader2, User, Building2, Globe, Phone, Mail, Lock, GraduationCap, ShieldCheck, MapPin } from 'lucide-react';
 
 const AuthModal = ({ onClose }) => {
-  const { login, register } = useAuth();
+  const { login, register, forgotPassword, resetPassword } = useAuth();
   const [isRegisterMode, setIsRegisterMode] = useState(false);
+  const [resetMode, setResetMode] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [role, setRole] = useState('candidate');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   // Common Fields
   const [email, setEmail] = useState('');
@@ -31,6 +35,21 @@ const AuthModal = ({ onClose }) => {
     setError('');
 
     try {
+      if (resetMode === 'request') {
+        await forgotPassword(email);
+        setResetMode('confirm');
+        setError('');
+        setNotice('A reset code was sent if an account exists for that email. Check your inbox.');
+        return;
+      }
+      if (resetMode === 'confirm') {
+        await resetPassword(email, resetCode, newPassword);
+        setResetMode('');
+        setIsRegisterMode(false);
+        setPassword('');
+        setNotice('Password updated. Sign in with your new password.');
+        return;
+      }
       if (isRegisterMode) {
         if (role === 'candidate') {
           await register({
@@ -81,12 +100,12 @@ const AuthModal = ({ onClose }) => {
         <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/70 flex-shrink-0">
           <div>
             <h3 className="text-xl font-bold text-slate-800">
-              {isRegisterMode ? 'Create an Account' : 'Welcome Back'}
+              {resetMode ? (resetMode === 'request' ? 'Reset Your Password' : 'Enter Reset Code') : (isRegisterMode ? 'Create an Account' : 'Welcome Back')}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              {isRegisterMode 
+                {resetMode ? 'We’ll help you get back into your account' : (isRegisterMode 
                 ? 'Join as an Internship Candidate or Verified Company' 
-                : 'Sign in to access opportunities and applications'}
+                  : 'Sign in to access opportunities and applications')}
             </p>
           </div>
           <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors">
@@ -101,8 +120,13 @@ const AuthModal = ({ onClose }) => {
               <span>{error}</span>
             </div>
           )}
+          {notice && (
+            <div className="p-4 bg-emerald-50 text-emerald-800 text-sm font-medium rounded-xl border border-emerald-100">
+              {notice}
+            </div>
+          )}
 
-          {isRegisterMode && (
+          {isRegisterMode && !resetMode && (
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
                 Select Account Type
@@ -141,7 +165,7 @@ const AuthModal = ({ onClose }) => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* ─── CANDIDATE REGISTRATION FIELDS ─── */}
-            {isRegisterMode && role === 'candidate' && (
+            {isRegisterMode && !resetMode && role === 'candidate' && (
               <>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
@@ -211,7 +235,7 @@ const AuthModal = ({ onClose }) => {
             )}
 
             {/* ─── COMPANY REGISTRATION FIELDS ─── */}
-            {isRegisterMode && role === 'company' && (
+            {isRegisterMode && !resetMode && role === 'company' && (
               <>
                 <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-2.5">
                   <ShieldCheck className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
@@ -295,7 +319,7 @@ const AuthModal = ({ onClose }) => {
             {/* Common Credentials */}
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                {isRegisterMode && role === 'company' ? 'Official Corporate Email *' : 'Email Address *'}
+                {isRegisterMode && role === 'company' && !resetMode ? 'Official Corporate Email *' : 'Email Address *'}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400" />
@@ -305,11 +329,12 @@ const AuthModal = ({ onClose }) => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm transition-all"
-                  placeholder={isRegisterMode && role === 'company' ? 'careers@yourcompany.com' : 'you@example.com'}
+                  placeholder={isRegisterMode && role === 'company' && !resetMode ? 'careers@yourcompany.com' : 'you@example.com'}
                 />
               </div>
             </div>
             
+            {!resetMode && (
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                 Password * (min 8 characters)
@@ -327,6 +352,20 @@ const AuthModal = ({ onClose }) => {
                 />
               </div>
             </div>
+            )}
+
+            {resetMode === 'confirm' && (
+              <>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">6-Digit Reset Code</label>
+                  <input type="text" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} value={resetCode} onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none text-sm tracking-[0.3em]" placeholder="000000" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">New Password (min 8 characters)</label>
+                  <input type="password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none text-sm" placeholder="••••••••" />
+                </div>
+              </>
+            )}
 
             <button
               type="submit"
@@ -335,7 +374,7 @@ const AuthModal = ({ onClose }) => {
             >
               {loading ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
-              ) : isRegisterMode ? (
+              ) : resetMode === 'request' ? 'Send Reset Code' : resetMode === 'confirm' ? 'Update Password' : isRegisterMode ? (
                 role === 'company' ? 'Register Verified Company Account' : 'Create Candidate Account'
               ) : (
                 'Sign In'
@@ -343,14 +382,26 @@ const AuthModal = ({ onClose }) => {
             </button>
           </form>
 
-          <div className="pt-4 border-t border-slate-100 text-center">
+          {!isRegisterMode && !resetMode && (
+            <div className="text-center -mt-2">
+              <button type="button" onClick={() => { setResetMode('request'); setError(''); setNotice(''); }} className="text-sm font-semibold text-indigo-600 hover:text-indigo-800">Forgot password?</button>
+            </div>
+          )}
+
+          {resetMode && (
+            <div className="text-center -mt-2">
+              <button type="button" onClick={() => { setResetMode(''); setError(''); setNotice(''); setResetCode(''); setNewPassword(''); }} className="text-sm font-semibold text-indigo-600 hover:text-indigo-800">Back to sign in</button>
+            </div>
+          )}
+
+          {!resetMode && <div className="pt-4 border-t border-slate-100 text-center">
             <button
-              onClick={() => { setIsRegisterMode(!isRegisterMode); setError(''); }}
+              onClick={() => { setIsRegisterMode(!isRegisterMode); setResetMode(''); setError(''); }}
               className="text-sm font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
             >
               {isRegisterMode ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}
             </button>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

@@ -83,7 +83,7 @@ app.get('/health', async (req, res) => {
 
 app.post('/api/auth/:action', async (req, res) => {
     const action = req.params.action;
-    if (!['register', 'login'].includes(action)) {
+    if (!['register', 'login', 'forgot-password', 'reset-password'].includes(action)) {
         return res.status(404).json({ error: 'Unknown auth action' });
     }
 

@@ -28,6 +28,15 @@ const initDb = async () => {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS password_reset_codes (
+        email VARCHAR(255) PRIMARY KEY REFERENCES users(email) ON DELETE CASCADE,
+        code_hash VARCHAR(255) NOT NULL,
+        expires_at TIMESTAMP NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
     try {
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'candidate';`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS name VARCHAR(255);`);
@@ -50,6 +59,7 @@ const initDb = async () => {
 };
 
 module.exports = {
+  pool,
   query: (text, params) => pool.query(text, params),
   initDb,
   isReady: () => ready,
