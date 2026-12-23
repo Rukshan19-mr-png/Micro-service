@@ -25,6 +25,7 @@ const CareerProfile = () => {
   });
   const [suggested, setSuggested] = useState(null);
   const [portfolio, setPortfolio] = useState(null);
+  const [githubConfiguration, setGithubConfiguration] = useState(null);
   const [portfolioError, setPortfolioError] = useState('');
   const [portfolioMessage, setPortfolioMessage] = useState('');
   const [portfolioSavingId, setPortfolioSavingId] = useState(null);
@@ -47,6 +48,13 @@ const CareerProfile = () => {
     axios.get(`${API_BASE}/github/portfolio`, authHeader())
       .then((response) => setPortfolio(response.data))
       .catch((err) => setPortfolioError(err.response?.data?.error || 'Failed to load GitHub portfolio'));
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    axios.get(`${API_BASE}/github/status`, authHeader())
+      .then((response) => setGithubConfiguration(response.data))
+      .catch((err) => setPortfolioError(err.response?.data?.error || 'Unable to check GitHub connection settings'));
   }, [token]);
 
   useEffect(() => {
@@ -231,8 +239,29 @@ const CareerProfile = () => {
             Connect with GitHub to import up to 100 recently updated public repositories as metadata only. SkillBridge does not access repository code or store your GitHub access token. You choose which repositories to show and write your own contribution details.
           </p>
           {portfolioError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-700">{portfolioError}</div>}
+          {githubConfiguration && !githubConfiguration.configured && (
+            <div role="status" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              <p className="font-semibold">GitHub connection is not configured for this deployment.</p>
+              <p>Ask the site administrator to add the missing server-side settings in Vercel → Project Settings → Environment Variables, then redeploy.</p>
+              {githubConfiguration.missing?.length > 0 && (
+                <p><strong>Missing:</strong> {githubConfiguration.missing.join(', ')}</p>
+              )}
+              {githubConfiguration.invalid?.length > 0 && (
+                <ul className="list-inside list-disc">
+                  {githubConfiguration.invalid.map((issue) => <li key={issue}>{issue}</li>)}
+                </ul>
+              )}
+              <p><strong>GitHub OAuth callback URL:</strong> <code className="break-all">{githubConfiguration.callbackUrl || `${window.location.origin}${githubConfiguration.callbackPath || '/api/github/oauth/callback'}`}</code></p>
+              <p>Register that exact callback URL in the GitHub OAuth App. Keep the client secret only in Vercel; never add it to frontend variables or source code.</p>
+            </div>
+          )}
           {!portfolio ? (
-            <button type="button" onClick={connectGitHub} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white">
+            <button
+              type="button"
+              onClick={connectGitHub}
+              disabled={githubConfiguration?.configured === false}
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
               <Code2 size={18} /> Connect GitHub
             </button>
           ) : (

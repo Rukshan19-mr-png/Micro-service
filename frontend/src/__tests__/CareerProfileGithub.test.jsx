@@ -37,6 +37,7 @@ describe('GitHub portfolio review', () => {
     axios.get.mockImplementation((url) => {
       if (url.endsWith('/profiles/me')) return Promise.resolve({ data: { fullName: 'Candidate', skills: [], education: [], projects: [], experience: [] } });
       if (url.endsWith('/github/portfolio')) return Promise.resolve({ data: portfolio });
+      if (url.endsWith('/github/status')) return Promise.resolve({ data: { configured: true, missing: [], invalid: [], callbackPath: '/api/github/oauth/callback' } });
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
   });
@@ -59,5 +60,28 @@ describe('GitHub portfolio review', () => {
       { selected: true, contributionDetails: 'Built the API.' },
       { headers: { authorization: 'Bearer test-token' } }
     ));
+  });
+
+  test('explains missing OAuth deployment settings and disables the unavailable connection action', async () => {
+    axios.get.mockImplementation((url) => {
+      if (url.endsWith('/profiles/me')) return Promise.resolve({ data: { fullName: 'Candidate', skills: [], education: [], projects: [], experience: [] } });
+      if (url.endsWith('/github/portfolio')) return Promise.resolve({ data: null });
+      if (url.endsWith('/github/status')) return Promise.resolve({
+        data: {
+          configured: false,
+          missing: ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'],
+          invalid: [],
+          callbackPath: '/api/github/oauth/callback'
+        }
+      });
+      return Promise.reject(new Error(`Unexpected GET ${url}`));
+    });
+
+    render(<MemoryRouter><CareerProfile /></MemoryRouter>);
+
+    expect(await screen.findByText('GitHub connection is not configured for this deployment.')).toBeInTheDocument();
+    expect(screen.getByText(/GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET/)).toBeInTheDocument();
+    expect(screen.getByText(/\/api\/github\/oauth\/callback/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connect GitHub' })).toBeDisabled();
   });
 });

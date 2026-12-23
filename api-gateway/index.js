@@ -288,6 +288,17 @@ app.get('/api/github/connect', authenticate, requireRole('candidate'), async (re
     }
 });
 
+app.get('/api/github/status', authenticate, requireRole('candidate'), async (req, res) => {
+    try {
+        const response = await axios.get(`${SERVICES.cv}/github/status`, {
+            headers: { authorization: req.headers.authorization }
+        });
+        res.status(response.status).json(response.data);
+    } catch (err) {
+        forwardError(res, err, 'GitHub Portfolio Service Error');
+    }
+});
+
 app.get('/api/github/oauth/callback', async (req, res) => {
     try {
         const response = await axios.get(`${SERVICES.cv}/github/oauth/callback`, {

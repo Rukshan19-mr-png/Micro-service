@@ -1,3 +1,51 @@
+function inspectGitHubOAuthConfiguration({
+    clientId,
+    clientSecret,
+    callbackUrl,
+    frontendUrl,
+    production = false
+}) {
+    const values = {
+        GITHUB_CLIENT_ID: clientId,
+        GITHUB_CLIENT_SECRET: clientSecret,
+        GITHUB_OAUTH_CALLBACK_URL: callbackUrl,
+        FRONTEND_URL: frontendUrl
+    };
+    const missing = Object.entries(values)
+        .filter(([, value]) => typeof value !== 'string' || !value.trim())
+        .map(([name]) => name);
+    const invalid = [];
+    const validateUrl = (name, value, { requireHttps, expectedPath } = {}) => {
+        if (typeof value !== 'string' || !value.trim()) return;
+        try {
+            const parsed = new URL(value);
+            if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+                invalid.push(`${name} must be an absolute HTTP(S) URL without credentials`);
+                return;
+            }
+            if (requireHttps && parsed.protocol !== 'https:') {
+                invalid.push(`${name} must use HTTPS in production`);
+            }
+            if (expectedPath && (parsed.pathname !== expectedPath || parsed.search || parsed.hash)) {
+                invalid.push(`${name} must use the exact callback path ${expectedPath} without query or fragment`);
+            }
+            if (!expectedPath && (parsed.pathname !== '/' || parsed.search || parsed.hash)) {
+                invalid.push(`${name} must be the frontend origin only, without a path, query, or fragment`);
+            }
+        } catch {
+            invalid.push(`${name} must be an absolute HTTP(S) URL`);
+        }
+    };
+
+    validateUrl('GITHUB_OAUTH_CALLBACK_URL', callbackUrl, {
+        requireHttps: production,
+        expectedPath: '/api/github/oauth/callback'
+    });
+    validateUrl('FRONTEND_URL', frontendUrl, { requireHttps: production });
+
+    return { configured: missing.length === 0 && invalid.length === 0, missing, invalid };
+}
+
 function buildGitHubAuthorizationUrl(clientId, callbackUrl, state) {
     const url = new URL('https://github.com/login/oauth/authorize');
     url.searchParams.set('client_id', clientId);
@@ -97,6 +145,7 @@ async function importGitHubPublicPortfolio(code, { clientId, clientSecret, callb
 
 module.exports = {
     buildGitHubAuthorizationUrl,
+    inspectGitHubOAuthConfiguration,
     importGitHubPublicPortfolio,
     normalizePublicRepositories
 };

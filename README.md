@@ -139,7 +139,14 @@ Password reset codes are six digits, expire after 10 minutes, and allow up to fi
 
 The root [vercel.json](vercel.json) builds the Vite frontend and rewrites `/api/*` to [api/index.js](api/index.js). That file is a **unified Express API implementation** containing Auth, internship, application, notification, CV, GitHub portfolio, matching, roadmap, assessment and mock-interview routes. It is not the API Gateway forwarding to independently deployed services. All its Mongo models use the same `MONGO_URI`/database, and Auth uses PostgreSQL. This is convenient for a single deployment but removes per-service deployment/scaling and database isolation; serverless execution also requires externally reachable persistent databases and suitable connection limits.
 
-Configure `JWT_SECRET`, `MONGO_URI`, and either `DATABASE_URL` or the separate PostgreSQL `DB_*` settings in the Vercel project. For Neon, use its pooled connection URL with TLS enabled. GitHub portfolio import additionally requires `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL` (the public Vercel API callback), and `FRONTEND_URL`. Set `CORS_ORIGIN` if requests are cross-origin. `VITE_API_URL` can remain `/api` for the same-origin Vercel setup. This repository configures the deployment path, but no live Vercel deployment or external database has been verified here.
+Configure `JWT_SECRET`, `MONGO_URI`, and either `DATABASE_URL` or the separate PostgreSQL `DB_*` settings in the Vercel project. For Neon, use its pooled connection URL with TLS enabled. To enable GitHub portfolio import:
+
+1. Create a GitHub OAuth App under GitHub **Settings → Developer settings → OAuth Apps**. Set its homepage URL to `https://micro-service-mra.vercel.app`.
+2. Set its **Authorization callback URL** exactly to `https://micro-service-mra.vercel.app/api/github/oauth/callback`.
+3. In Vercel **Project → Settings → Environment Variables**, set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` from that OAuth App, `GITHUB_OAUTH_CALLBACK_URL` to the exact callback URL above, and `FRONTEND_URL` to `https://micro-service-mra.vercel.app` (origin only). Apply these to the environments that should support this feature.
+4. Redeploy after saving the environment variables.
+
+Never use `VITE_` for the client secret or put it in source control. The Career Profile now checks `/api/github/status`, lists missing variable names or URL validation issues without exposing values, shows the exact callback URL, and disables Connect while configuration is incomplete. Set `CORS_ORIGIN` if requests are cross-origin. `VITE_API_URL` can remain `/api` for the same-origin Vercel setup.
 
 ### Render: unified API only
 

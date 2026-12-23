@@ -41,6 +41,7 @@ const { buildMetrics } = require('../services/analytics-service/metrics');
 const { sendPasswordResetEmail } = require('../shared/password-reset-email');
 const {
     buildGitHubAuthorizationUrl,
+    inspectGitHubOAuthConfiguration,
     importGitHubPublicPortfolio
 } = require('../shared/github-oauth');
 
@@ -831,21 +832,37 @@ app.patch(['/api/profiles/me', '/profiles/me'], authenticate, requireRole('candi
     res.json(profile);
 });
 
-const githubConfigured = () => Boolean(
-    process.env.GITHUB_CLIENT_ID
-    && process.env.GITHUB_CLIENT_SECRET
-    && process.env.GITHUB_OAUTH_CALLBACK_URL
-    && FRONTEND_URL
-);
+const githubConfiguration = () => inspectGitHubOAuthConfiguration({
+    clientId: process.env.GITHUB_CLIENT_ID,
+    clientSecret: process.env.GITHUB_CLIENT_SECRET,
+    callbackUrl: process.env.GITHUB_OAUTH_CALLBACK_URL,
+    frontendUrl: FRONTEND_URL,
+    production: process.env.NODE_ENV === 'production'
+});
 const githubReturnUrl = (result) => {
     const url = new URL('/career-profile', FRONTEND_URL);
     url.searchParams.set('github', result);
     return url.toString();
 };
 
+app.get(['/api/github/status', '/github/status'], authenticate, requireRole('candidate'), (req, res) => {
+    res.json({
+        ...githubConfiguration(),
+        callbackPath: '/api/github/oauth/callback',
+        callbackUrl: process.env.GITHUB_OAUTH_CALLBACK_URL?.trim() || null
+    });
+});
+
 app.get(['/api/github/connect', '/github/connect'], authenticate, requireRole('candidate'), async (req, res) => {
     if (!mongoReady) return res.status(503).json({ error: 'GitHub portfolio storage unavailable' });
-    if (!githubConfigured()) return res.status(503).json({ error: 'GitHub portfolio import is not configured' });
+    const configuration = githubConfiguration();
+    if (!configuration.configured) {
+        return res.status(503).json({
+            error: 'GitHub portfolio import is not configured correctly for this deployment',
+            missing: configuration.missing,
+            invalid: configuration.invalid
+        });
+    }
     try {
         const state = crypto.randomBytes(32).toString('hex');
         await GitHubOAuthState.create({
@@ -867,7 +884,14 @@ app.get(['/api/github/connect', '/github/connect'], authenticate, requireRole('c
 });
 
 app.get(['/api/github/oauth/callback', '/github/oauth/callback'], async (req, res) => {
-    if (!githubConfigured()) return res.status(503).send('GitHub OAuth is not configured for this deployment');
+    const configuration = githubConfiguration();
+    if (!configuration.configured) {
+        return res.status(503).json({
+            error: 'GitHub OAuth is not configured correctly for this deployment',
+            missing: configuration.missing,
+            invalid: configuration.invalid
+        });
+    }
     const state = typeof req.query.state === 'string' ? req.query.state : '';
     if (!state || state.length > 200) return res.redirect(githubReturnUrl('invalid'));
     try {
