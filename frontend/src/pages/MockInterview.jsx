@@ -5,12 +5,23 @@ import { Loader2, MessageSquareText, Play, Send } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const TECHNOLOGY_AREAS = [
+  'General Software Engineering',
+  'JavaScript/TypeScript',
+  'React',
+  'Node.js',
+  'Python',
+  'SQL/Databases',
+  'Java'
+];
 
 const MockInterview = () => {
   const { token, currentUser, authHeader } = useAuth();
   const [interviews, setInterviews] = useState([]);
   const [activeInterview, setActiveInterview] = useState(null);
   const [targetRole, setTargetRole] = useState('');
+  const [technologyArea, setTechnologyArea] = useState(TECHNOLOGY_AREAS[0]);
+  const [allowAI, setAllowAI] = useState(false);
   const [answer, setAnswer] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -48,7 +59,7 @@ const MockInterview = () => {
     try {
       const response = await axios.post(
         `${API_BASE}/mock-interviews`,
-        { targetRole },
+        { targetRole, technologyArea },
         authHeader()
       );
       setActiveInterview(response.data);
@@ -70,7 +81,7 @@ const MockInterview = () => {
     try {
       const response = await axios.post(
         `${API_BASE}/mock-interviews/${activeInterview.id}/answers`,
-        { answer },
+        { answer, allowAI },
         authHeader()
       );
       setActiveInterview(response.data);
@@ -88,7 +99,7 @@ const MockInterview = () => {
       <div className="mx-auto max-w-5xl space-y-8 px-4 sm:px-6 lg:px-8">
         <header>
           <h1 className="text-3xl font-extrabold text-slate-900">Mock Interview Practice</h1>
-          <p className="mt-2 text-slate-600">Practise one question at a time for a role you choose.</p>
+          <p className="mt-2 text-slate-600">Practise one role- and technology-specific question at a time, then review coaching and a follow-up prompt.</p>
         </header>
 
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</div>}
@@ -96,19 +107,45 @@ const MockInterview = () => {
         <section className="rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-xl font-bold text-slate-900">Start a practice interview</h2>
           <p className="mt-2 text-sm text-slate-600">
-            Prompts are curated practice questions. Feedback is deterministic coaching guidance, not an AI evaluation or a judgement of your qualifications.
+            Coaching is educational and does not predict hiring outcomes. AI feedback is optional; when enabled and configured, your answer is sent to the server's AI provider. Otherwise, a transparent checklist fallback is used.
           </p>
-          <form onSubmit={startInterview} className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <label className="sr-only" htmlFor="mock-interview-role">Target role</label>
-            <input
-              id="mock-interview-role"
-              maxLength={120}
-              required
-              value={targetRole}
-              onChange={(event) => setTargetRole(event.target.value)}
-              placeholder="Target role"
-              className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3"
-            />
+          <form onSubmit={startInterview} className="mt-4 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1 text-sm font-medium text-slate-700" htmlFor="mock-interview-role">
+                Target role
+                <input
+                  id="mock-interview-role"
+                  maxLength={120}
+                  required
+                  value={targetRole}
+                  onChange={(event) => setTargetRole(event.target.value)}
+                  placeholder="e.g. Backend Developer"
+                  className="w-full rounded-xl border border-slate-300 px-4 py-3"
+                />
+              </label>
+              <label className="space-y-1 text-sm font-medium text-slate-700" htmlFor="mock-interview-technology">
+                Technology area
+                <select
+                  id="mock-interview-technology"
+                  value={technologyArea}
+                  onChange={(event) => setTechnologyArea(event.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3"
+                >
+                  {TECHNOLOGY_AREAS.map((area) => <option key={area} value={area}>{area}</option>)}
+                </select>
+              </label>
+            </div>
+            <label className="flex items-start gap-2 text-sm text-slate-600">
+              <input
+                type="checkbox"
+                checked={allowAI}
+                onChange={(event) => setAllowAI(event.target.checked)}
+                className="mt-1"
+              />
+              <span>
+                I consent to sending my answer, question, target role and technology area to the configured AI provider for feedback. Do not include sensitive personal information.
+              </span>
+            </label>
             <button disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white disabled:opacity-60">
               {saving ? <Loader2 className="animate-spin" size={18} /> : <Play size={18} />}
               Start
@@ -142,7 +179,7 @@ const MockInterview = () => {
             <div className="flex items-start gap-3">
               <MessageSquareText className="mt-1 shrink-0 text-indigo-600" />
               <div>
-                <p className="text-sm font-semibold text-indigo-700">{activeInterview.targetRole} · Question {Math.min(activeInterview.currentQuestionIndex + (activeInterview.status === 'completed' ? 0 : 1), activeInterview.totalQuestions)} of {activeInterview.totalQuestions}</p>
+                <p className="text-sm font-semibold text-indigo-700">{activeInterview.targetRole} · {activeInterview.technologyArea} · Question {Math.min(activeInterview.currentQuestionIndex + (activeInterview.status === 'completed' ? 0 : 1), activeInterview.totalQuestions)} of {activeInterview.totalQuestions}</p>
                 {activeInterview.currentQuestion ? (
                   <>
                     <p className="mt-2 font-semibold text-slate-900">{activeInterview.currentQuestion.competency}</p>
@@ -175,7 +212,13 @@ const MockInterview = () => {
                 <p className="text-sm font-semibold text-slate-500">Question {index + 1} · {item.competency}</p>
                 <p className="mt-1 text-slate-800">{item.prompt}</p>
                 <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-slate-700">{item.answer}</p>
-                <p className="mt-2 text-sm text-indigo-800"><strong>Coaching note:</strong> {item.feedback}</p>
+                <p className="mt-2 text-sm text-indigo-800"><strong>Coaching feedback ({item.feedbackSource === 'ai_model' ? 'AI-assisted' : 'checklist fallback'}):</strong> {item.feedback}</p>
+                {item.topicsToPractice?.length > 0 && (
+                  <p className="mt-2 text-sm text-slate-700"><strong>Topics to practise:</strong> {item.topicsToPractice.join(', ')}</p>
+                )}
+                {item.followUpQuestion && (
+                  <p className="mt-2 text-sm text-slate-700"><strong>Follow-up to consider:</strong> {item.followUpQuestion}</p>
+                )}
               </article>
             ))}
           </section>

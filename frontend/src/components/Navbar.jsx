@@ -20,7 +20,7 @@ const Navbar = ({ onOpenAuth }) => {
           <div className="flex items-center space-x-2">
             <span className="navbar-brand-mark"><Rocket className="w-7 h-7" /></span>
             <Link to="/" className="text-xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white via-amber-100 to-amber-300">
-              NexusEvent
+              SkillBridge
             </Link>
           </div>
           

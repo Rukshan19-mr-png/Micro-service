@@ -121,12 +121,15 @@ Compose supplies service URLs and database names internally. For local overrides
 | `VITE_API_URL` | Frontend build | API base URL; defaults to same-origin `/api`. |
 | `API_GATEWAY_URL` | Vite development server | Proxy target for `/api`; Compose sets it to `http://api-gateway:8000`. |
 | `RESEND_API_KEY`, `PASSWORD_RESET_FROM` | Unified API and Auth service | Resend API key and a sender address verified with Resend; required for password reset code delivery. `RESEND_FROM` is accepted as an alias for the sender address. |
+| `INTERVIEW_AI_API_URL` | Assessment service, unified API | Optional OpenAI-compatible chat-completions endpoint for mock-interview feedback. |
+| `INTERVIEW_AI_API_KEY` | Assessment service, unified API | Optional server-side provider key; never expose it through a `VITE_` variable. |
+| `INTERVIEW_AI_MODEL` | Assessment service, unified API | Model identifier required when enabling the optional interview AI provider. |
 
 CV uploads accept PDF files up to 5 MiB; service JSON limits allow the Base64-encoded request payload.
 
 GitHub portfolio import is opt-in and unavailable until its OAuth App credentials, callback URL, and production frontend URL are configured. The integration requests `read:user` for account identity but no repository scopes, imports metadata for at most 100 recently updated public repositories, and does not persist the temporary OAuth access token or fetch repository contents. Candidates choose which imported repositories to include and author their own contribution details; imported metadata is not evidence that the candidate made any particular contribution. Set `GITHUB_OAUTH_CALLBACK_URL` to the public API callback route and register that exact URL with GitHub.
 
-Mock Interview is a persistent practice workflow with curated questions and deterministic coaching prompts. It does not use an AI provider, score candidates, or verify claims in answers.
+Mock Interview is a persistent practice workflow with role- and technology-area-specific questions, concept coverage feedback, practice topics, and a follow-up prompt. If all three `INTERVIEW_AI_*` settings are configured, a candidate may explicitly consent to sending the answer, question, target role, and technology area to that provider for educational feedback. AI requests are capped at five per candidate per minute using persistent MongoDB quota records that expire after one day. Provider failures or malformed responses fall back to checklist coaching. Without provider configuration or consent, only deterministic checklist feedback is used. Feedback is advisory, does not predict hiring outcomes, and does not verify claims in answers.
 
 Password reset codes are six digits, expire after 10 minutes, and allow up to five verification attempts. Configure `RESEND_API_KEY` and `PASSWORD_RESET_FROM` in the deployed API environment to send them by email. The code is stored as a password hash and can only be used once.
 

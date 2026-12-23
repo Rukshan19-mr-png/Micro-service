@@ -377,7 +377,7 @@ const ApplyNow = ({ onOpenAuth }) => {
 
             <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-4">
               <h4 className="font-bold text-slate-900 flex items-center gap-2">
-                <ShieldCheck className="text-emerald-500" /> Why apply through NexusEvent?
+                <ShieldCheck className="text-emerald-500" /> Why apply through SkillBridge?
               </h4>
               <ul className="text-sm text-slate-600 space-y-2.5">
                 <li className="flex items-start gap-2">

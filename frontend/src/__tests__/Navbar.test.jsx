@@ -37,9 +37,9 @@ function renderNavbar(currentUser = null, onOpenAuth = vi.fn()) {
 describe('Navbar — Guest State (not logged in)', () => {
     beforeEach(() => { vi.clearAllMocks(); });
 
-    test('renders NexusEvent brand name', () => {
+    test('renders SkillBridge brand name', () => {
         renderNavbar(null);
-        expect(screen.getByText('NexusEvent')).toBeInTheDocument();
+        expect(screen.getByText('SkillBridge')).toBeInTheDocument();
     });
 
     test('shows Sign In button when logged out', () => {

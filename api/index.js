@@ -22,7 +22,9 @@ const {
     MockInterviewError,
     answerCurrentQuestion,
     createMockInterview,
-    mockInterviewView
+    generateInterviewCoaching,
+    mockInterviewView,
+    reserveInterviewAIQuota
 } = require('../services/assessment-service/mock-interview');
 const {
     buildLearningTasks,
@@ -297,7 +299,7 @@ const initMongo = async () => {
             await Internship.insertMany(INITIAL_INTERNSHIPS);
         }
         await Internship.updateMany({}, { $set: { verified: false, isVerifiedCompany: false } });
-        await Promise.all([GitHubPortfolio.init(), GitHubOAuthState.init(), MockInterview.init()]);
+        await Promise.all([GitHubPortfolio.init(), GitHubOAuthState.init(), MockInterview.init(), MockInterviewAIUsage.init()]);
         mongoReady = true;
     } catch (e) {
         mongoReady = false;
@@ -394,6 +396,16 @@ const GitHubPortfolio = mongoose.models.GitHubPortfolio || mongoose.model('GitHu
     }]
 }, { timestamps: true }));
 
+const mockInterviewAIUsageSchema = new mongoose.Schema({
+    candidateId: { type: Number, required: true },
+    windowStart: { type: Date, required: true },
+    requestCount: { type: Number, required: true, default: 0 }
+});
+mockInterviewAIUsageSchema.index({ candidateId: 1, windowStart: 1 }, { unique: true });
+mockInterviewAIUsageSchema.index({ windowStart: 1 }, { expireAfterSeconds: 86400 });
+const MockInterviewAIUsage = mongoose.models.MockInterviewAIUsage
+    || mongoose.model('MockInterviewAIUsage', mockInterviewAIUsageSchema);
+
 const GitHubOAuthState = mongoose.models.GitHubOAuthState || mongoose.model('GitHubOAuthState', new mongoose.Schema({
     stateHash: { type: String, required: true, unique: true },
     candidateId: { type: Number, required: true },
@@ -486,8 +498,14 @@ const MockInterview = mongoose.models.MockInterviewPractice || mongoose.model('M
         questionId: { type: String, required: true },
         competency: { type: String, required: true },
         prompt: { type: String, required: true },
+        requiredConcepts: { type: [String], default: [] },
+        topicsToPractice: { type: [String], default: [] },
+        followUpPrompt: { type: String, default: '' },
         answer: { type: String, default: '' },
-        feedback: { type: String, default: '' }
+        feedback: { type: String, default: '' },
+        feedbackSource: { type: String, default: '' },
+        followUpQuestion: { type: String, default: '' },
+        feedbackTopics: { type: [String], default: [] }
     }],
     completedAt: { type: Date, default: null }
 }, { timestamps: true }));
@@ -1105,7 +1123,7 @@ app.post(['/api/mock-interviews', '/mock-interviews'], authenticate, requireRole
     try {
         const interview = await MockInterview.create({
             candidateId: req.user.userId,
-            ...createMockInterview((req.body || {}).targetRole)
+            ...createMockInterview((req.body || {}).targetRole, (req.body || {}).technologyArea)
         });
         res.status(201).json(mockInterviewView(interview));
     } catch (error) {
@@ -1139,10 +1157,21 @@ app.post(['/api/mock-interviews/:interviewId/answers', '/mock-interviews/:interv
     if (!interview) return res.status(404).json({ error: 'Practice interview not found' });
     try {
         const questionIndex = interview.currentQuestionIndex;
-        const updatedState = answerCurrentQuestion(interview, (req.body || {}).answer);
+        const body = req.body || {};
+        const coaching = await generateInterviewCoaching(
+            interview,
+            body.answer,
+            body.allowAI === true,
+            undefined,
+            () => reserveInterviewAIQuota(MockInterviewAIUsage, req.user.userId)
+        );
+        const updatedState = answerCurrentQuestion(interview, body.answer, coaching);
         const changes = {
             [`questions.${questionIndex}.answer`]: updatedState.questions[questionIndex].answer,
             [`questions.${questionIndex}.feedback`]: updatedState.questions[questionIndex].feedback,
+            [`questions.${questionIndex}.feedbackSource`]: updatedState.questions[questionIndex].feedbackSource,
+            [`questions.${questionIndex}.followUpQuestion`]: updatedState.questions[questionIndex].followUpQuestion,
+            [`questions.${questionIndex}.feedbackTopics`]: updatedState.questions[questionIndex].feedbackTopics,
             currentQuestionIndex: updatedState.currentQuestionIndex
         };
         if (updatedState.status === 'completed') {
