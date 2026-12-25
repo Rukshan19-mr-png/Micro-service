@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SkillBridge | Website Technical Report</title>
+  <style>
+    :root {
+      --ink: #172033;
+      --muted: #59677d;
+      --blue: #2449a6;
+      --blue-dark: #162e68;
+      --cyan: #38bdf8;
+      --line: #dce4ef;
+      --soft: #f3f6fb;
+      --green: #15745c;
+      --amber: #9a5a08;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: #e8edf5;
+      font: 10pt/1.48 "Segoe UI", Arial, sans-serif;
+    }
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 12mm auto;
+      padding: 18mm 19mm 17mm;
+      background: #fff;
+      box-shadow: 0 5px 25px #18294720;
+      position: relative;
+    }
+    .cover {
+      color: #fff;
+      background: linear-gradient(145deg, #102456 0%, #1c3e87 58%, #2564ad 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cover:after {
+      content: "";
+      position: absolute;
+      width: 170mm;
+      height: 170mm;
+      right: -78mm;
+      bottom: -62mm;
+      border: 1px solid #ffffff24;
+      border-radius: 50%;
+      box-shadow: 0 0 0 18mm #ffffff08, 0 0 0 38mm #ffffff06;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 800;
+      letter-spacing: .06em;
+      font-size: 13pt;
+      text-transform: uppercase;
+    }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      display: inline-grid;
+      place-items: center;
+      border: 1px solid #ffffff70;
+      border-radius: 10px;
+      color: #a9e3ff;
+      font-size: 17pt;
+    }
+    .cover-main { max-width: 154mm; position: relative; z-index: 1; }
+    .eyebrow {
+      color: #91dfff;
+      text-transform: uppercase;
+      font-size: 8pt;
+      font-weight: 800;
+      letter-spacing: .17em;
+    }
+    h1 {
+      margin: 12px 0 15px;
+      font-size: 38pt;
+      letter-spacing: -.045em;
+      line-height: 1.05;
+    }
+    .cover-subtitle { color: #dceaff; font-size: 15pt; line-height: 1.42; max-width: 130mm; }
+    .cover-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px 28px;
+      max-width: 145mm;
+      border-top: 1px solid #ffffff4a;
+      padding-top: 18px;
+      position: relative;
+      z-index: 1;
+    }
+    .cover-meta span { display: block; color: #a9c5ed; font-size: 8pt; text-transform: uppercase; letter-spacing: .1em; }
+    .cover-meta strong { display: block; margin-top: 3px; color: #fff; font-size: 10pt; font-weight: 600; }
+    .cover-note { color: #c4d5ef; max-width: 145mm; font-size: 9pt; position: relative; z-index: 1; }
+    .topline {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 7px;
+      margin-bottom: 15px;
+      color: var(--muted);
+      text-transform: uppercase;
+      font-size: 7pt;
+      letter-spacing: .1em;
+      font-weight: 700;
+    }
+    h2 { margin: 0 0 11px; color: var(--blue-dark); font-size: 22pt; line-height: 1.14; letter-spacing: -.025em; }
+    h3 { margin: 16px 0 6px; color: #203b72; font-size: 12pt; }
+    h4 { margin: 9px 0 3px; color: #253956; font-size: 10pt; }
+    p { margin: 5px 0 9px; }
+    .lead { color: #34445d; font-size: 11pt; line-height: 1.55; }
+    .muted, .small { color: var(--muted); }
+    .small { font-size: 8.5pt; }
+    .kicker { color: var(--blue); font-size: 8pt; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+    .callout {
+      border-left: 4px solid var(--cyan);
+      background: #eff8ff;
+      padding: 10px 13px;
+      margin: 12px 0;
+      color: #253956;
+    }
+    .callout.warning { border-color: #e6a23c; background: #fff8eb; }
+    .callout.success { border-color: #31a37e; background: #effaf6; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 10px 11px;
+      background: #fff;
+      break-inside: avoid;
+    }
+    .card h3, .card h4 { margin-top: 0; }
+    .stat {
+      background: var(--soft);
+      border-radius: 8px;
+      padding: 10px;
+      min-height: 65px;
+    }
+    .stat strong { display: block; color: var(--blue); font-size: 15pt; }
+    .stat span { color: var(--muted); font-size: 8pt; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 9px 0 12px;
+      font-size: 8.3pt;
+      break-inside: auto;
+    }
+    thead { display: table-header-group; }
+    th {
+      background: #eaf0fa;
+      color: #203b72;
+      text-align: left;
+      font-weight: 800;
+    }
+    th, td { padding: 6px 7px; border: 1px solid var(--line); vertical-align: top; }
+    tr { break-inside: avoid; }
+    code, .code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 8pt;
+      color: #253c68;
+      overflow-wrap: anywhere;
+    }
+    .pill {
+      display: inline-block;
+      border-radius: 999px;
+      background: #e9f1ff;
+      color: #2449a6;
+      padding: 2px 7px;
+      font-size: 7.3pt;
+      font-weight: 700;
+      margin: 1px 2px 1px 0;
+    }
+    .flow {
+      display: flex;
+      align-items: stretch;
+      gap: 5px;
+      margin: 11px 0;
+    }
+    .flow div {
+      flex: 1;
+      background: #f0f4fb;
+      border: 1px solid #dae3f1;
+      border-radius: 7px;
+      padding: 8px 6px;
+      text-align: center;
+      color: #293d5d;
+      font-size: 8pt;
+      font-weight: 700;
+    }
+    .flow b { align-self: center; color: #6480ad; }
+    ul, ol { margin: 5px 0 9px; padding-left: 18px; }
+    li { margin: 3px 0; }
+    .two-col-list { columns: 2; column-gap: 24px; }
+    .two-col-list li { break-inside: avoid; }
+    .section-label {
+      display: inline-block;
+      color: #fff;
+      background: var(--blue);
+      border-radius: 4px;
+      padding: 3px 7px;
+      font-size: 7pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 5px;
+    }
+    .page-number {
+      position: absolute;
+      bottom: 8mm;
+      right: 19mm;
+      color: #8491a4;
+      font-size: 7pt;
+    }
+    .page-break { break-before: page; page-break-before: always; }
+    @media print {
+      @page { size: A4; margin: 0; }
+      body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .page { width: 210mm; height: auto; min-height: 297mm; margin: 0; box-shadow: none; }
+      .cover { height: 297mm; }
+      .page-number { display: none; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <section class="page cover">
+    <div class="brand"><span class="brand-mark">S</span> SkillBridge</div>
+    <div class="cover-main">
+      <div class="eyebrow">Product &amp; engineering overview</div>
+      <h1>Website<br>Technical Report</h1>
+      <p class="cover-subtitle">A repository-grounded guide to the frontend, API, microservices, data stores, user workflows, and deployment model.</p>
+    </div>
+    <div>
+      <div class="cover-meta">
+        <div><span>Report prepared</span><strong>25 December 2026</strong></div>
+        <div><span>Platform</span><strong>SkillBridge career platform</strong></div>
+        <div><span>Review scope</span><strong>Source code and checked-in documentation</strong></div>
+        <div><span>Architecture</span><strong>React + Express service-oriented system</strong></div>
+      </div>
+      <p class="cover-note">This report describes repository behavior at the time of review. A configured route or deployment manifest is not proof of a live external integration or production deployment.</p>
+    </div>
+  </section>
+
+  <section class="page page-break">
+    <div class="topline"><span>SkillBridge / Technical report</span><span>01 — Executive summary</span></div>
+    <div class="kicker">At a glance</div>
+    <h2>What the website does</h2>
+    <p class="lead">SkillBridge is a career-development website for software and technology internship candidates and hiring companies. Candidates can discover openings, submit applications, maintain a profile and CV, compare their skills with role requirements, follow learning roadmaps, complete company assessments, and practise interview answers. Company accounts can publish internships and create assessments for applicants.</p>
+    <div class="grid-3">
+      <div class="stat"><strong>10</strong><span>Frontend routes / page experiences</span></div>
+      <div class="stat"><strong>9</strong><span>Domain backend services in the local topology</span></div>
+      <div class="stat"><strong>2</strong><span>Database technologies: PostgreSQL and MongoDB</span></div>
+    </div>
+    <h3>System at a glance</h3>
+    <div class="flow">
+      <div>Browser<br><span class="small">React UI</span></div><b>→</b>
+      <div>Vite proxy<br><span class="small">local development</span></div><b>→</b>
+      <div>Express Gateway<br><span class="small">routing + auth checks</span></div><b>→</b>
+      <div>Domain services<br><span class="small">REST over HTTP</span></div><b>→</b>
+      <div>PostgreSQL / MongoDB</div>
+    </div>
+    <div class="callout">
+      <strong>Important deployment distinction.</strong> The local Docker Compose design runs separate service processes. The Vercel and Render manifests instead point to a consolidated <code>api/index.js</code> API; they do not prove independently deployed production microservices. Neither hosted path is documented as live-verified.
+    </div>
+    <h3>Technology and repository map</h3>
+    <table>
+      <thead><tr><th>Area</th><th>Implementation</th><th>Primary code locations</th></tr></thead>
+      <tbody>
+        <tr><td>Frontend</td><td>React 18, Vite, React Router, Axios, Tailwind CSS, Lucide icons</td><td><code>frontend/src/</code></td></tr>
+        <tr><td>Gateway / APIs</td><td>Node.js and Express; internal service calls use HTTP/Axios</td><td><code>api-gateway/</code>, <code>services/</code>, <code>api/index.js</code></td></tr>
+        <tr><td>Authentication</td><td>PostgreSQL, bcryptjs password hashes, JWT bearer tokens</td><td><code>services/auth-service/</code>, <code>shared/jwt-auth.js</code></td></tr>
+        <tr><td>Domain data</td><td>MongoDB via Mongoose, with logical databases per service locally</td><td><code>services/*/</code></td></tr>
+        <tr><td>Local topology</td><td>Docker Compose, health checks, Vite development server</td><td><code>infrastructure/docker-compose.yml</code></td></tr>
+        <tr><td>Tests</td><td>Jest backend/unit tests; Vitest and Testing Library frontend tests</td><td><code>tests/unit/</code>, <code>frontend/src/__tests__/</code></td></tr>
+      </tbody>
+    </table>
+    <h3>Reading this report</h3>
+    <p>Sections cover the web interface, service boundaries, persistence, end-to-end workflows, security and operations, then practical verification. “Implemented” means represented in the checked-in code; behavior requiring credentials, external providers, or a running database is called out separately.</p>
+    <div class="page-number">SkillBridge Technical Report</div>
+  </section>
+
+  <section class="page page-break">
+    <div class="topline"><span>SkillBridge / Technical report</span><span>02 — Frontend</span></div>
+    <div class="kicker">Presentation layer</div>
+    <h2>Frontend structure and features</h2>
+    <p>The user interface is a single-page React application bootstrapped by Vite. <code>frontend/src/main.jsx</code> mounts the app; <code>App.jsx</code> provides the router, global authentication context, shared navigation/footer, and a reusable sign-in modal. The UI calls same-origin <code>/api</code> endpoints by default and adds bearer tokens for authenticated requests.</p>
+    <table>
+      <thead><tr><th>Route</th><th>Page / purpose</th><th>Main user capabilities</th></tr></thead>
+      <tbody>
+        <tr><td><code>/</code></td><td>Home</td><td>Product landing page, service availability messaging, aggregate platform metrics, and entry points to browse opportunities.</td></tr>
+        <tr><td><code>/internships</code></td><td>Internship discovery</td><td>Search listings; filter by category, work mode, and applicant origin; view company, location, stipend, duration, skills, availability, and verification cues.</td></tr>
+        <tr><td><code>/apply/:id</code></td><td>Application flow</td><td>Review role details, supply applicant information and experience, upload/select a PDF CV, write a cover letter, review and submit.</td></tr>
+        <tr><td><code>/applications</code></td><td>Candidate applications</td><td>View the signed-in candidate’s submitted application records and current status.</td></tr>
+        <tr><td><code>/career-profile</code></td><td>Career profile</td><td>Edit profile/skills, upload and manage CV, inspect suggested CV data, link GitHub, choose public repositories, and author contribution descriptions.</td></tr>
+        <tr><td><code>/candidate-dashboard</code></td><td>Candidate dashboard</td><td>Review profile and match analyses; generate internship matches and target-role roadmaps; update task progress.</td></tr>
+        <tr><td><code>/assessments</code></td><td>Candidate assessments</td><td>See invited assessments, start/resume attempts, answer questions, observe time remaining, and submit for scoring.</td></tr>
+        <tr><td><code>/mock-interview</code></td><td>Mock interview practice</td><td>Choose a target role and technology area, answer curated questions, review coaching and follow-ups, and revisit saved sessions.</td></tr>
+        <tr><td><code>/company-assessments</code></td><td>Company assessment authoring</td><td>Choose an owned internship, define assessment metadata, deadlines/duration, add questions, and review created assessments.</td></tr>
+        <tr><td><code>/dashboard</code></td><td>Company dashboard</td><td>Review company activity/notifications and create internship listings with role, eligibility, work mode, skills, stipend, and availability details.</td></tr>
+      </tbody>
+    </table>
+    <h3>Shared interface and client state</h3>
+    <div class="grid-2">
+      <div class="card"><h4>Authentication context</h4><p><code>AuthContext.jsx</code> stores token and user data in browser local storage, provides login/register/logout/password-reset methods, verifies a saved JWT on load, and clears a session after a token-backed 401.</p></div>
+      <div class="card"><h4>Reusable components</h4><p><code>Navbar</code> changes links by session/role; <code>Footer</code> provides navigation; <code>AuthModal</code> handles account flows; <code>StatusBanner</code> communicates service status. The app supplies shared layout and modal state.</p></div>
+      <div class="card"><h4>Styling and assets</h4><p>Tailwind utility classes and <code>index.css</code> provide responsive layout, color, typography, and interaction styling. Vite serves bundled assets and static images under <code>frontend/public/</code>.</p></div>
+      <div class="card"><h4>Client/server boundary</h4><p>Axios calls the API; page components own much of their loading/error/form state. Authorization remains a backend responsibility—the UI alone is not a security boundary.</p></div>
+    </div>
+    <div class="callout warning"><strong>Session-storage note.</strong> The JWT is kept in <code>localStorage</code>, so XSS prevention and safe client-side rendering remain important. Routes and UI visibility are not substitutes for server-side authentication, role checks, or resource ownership validation.</div>
+    <h3>Visual and interaction details</h3>
+    <p>Pages provide responsive layouts, search/filter controls, loading and error states, form validation, role-specific navigation, and success feedback. The internship discovery UI labels listings not independently verified so users are prompted to check company details themselves. This label is not an external verification service.</p>
+    <div class="page-number">SkillBridge Technical Report</div>
+  </section>
+
+  <section class="page page-break">
+    <div class="topline"><span>SkillBridge / Technical report</span><span>03 — Gateway &amp; core services</span></div>
+    <div class="kicker">Backend service catalogue</div>
+    <h2>Request entry and core workflows</h2>
+    <p>Each service is a Node/Express process with a focused domain responsibility. In the local topology, the browser goes through the Gateway; the Gateway verifies tokens through Auth and routes to downstream services. Internal service calls are synchronous HTTP requests, not queued messages.</p>
+    <div class="card">
+      <span class="section-label">Entry point</span>
+      <h3>API Gateway — <code>api-gateway/index.js</code></h3>
+      <p>The Gateway is the browser-facing API for the multi-process runtime. It exposes <code>/api</code> routes, forwards requests to configured service URLs, applies bearer-token verification and role rules on protected routes, applies request timeouts, and aggregates downstream status at <code>/health</code>. Its configured downstream timeout defaults to five seconds; health probes use a shorter timeout. Gateway health reports a degraded state if a dependency check fails.</p>
+      <p class="small">Route families: Auth; internships/events and company listings; bookings; notifications; profiles/CV; GitHub portfolio; matches/roadmaps; assessments/mock interviews; aggregate metrics.</p>
+    </div>
+    <div class="grid-2" style="margin-top: 10px">
+      <div class="card">
+        <span class="section-label">Identity</span>
+        <h3>Auth — <code>services/auth-service/</code></h3>
+        <p>Registers candidate and company accounts, normalizes email, hashes passwords with bcrypt, validates credentials, signs JWTs, and verifies bearer tokens. Account records and reset-code records live in PostgreSQL. Password-reset codes are six digits, stored hashed, expire after ten minutes, have a five-attempt ceiling, and are delivered through the configured email provider. Login tokens default to a two-hour lifetime unless configured otherwise.</p>
+        <p class="small">Routes: register, login, forgot-password, reset-password, verify, health.</p>
+      </div>
+      <div class="card">
+        <span class="section-label">Opportunity catalogue</span>
+        <h3>Event — <code>services/event-service/</code></h3>
+        <p>Owns internship listings and available-slot counts in MongoDB. Provides list/detail and company listing creation, plus reservation and release operations used by applications. Listing validation covers required role details and structured fields such as skills, work mode, duration, stipend and availability.</p>
+        <p class="small">Routes: list/detail internships, create internship, reserve slots, release slots, health.</p>
+      </div>
+      <div class="card">
+        <span class="section-label">Applications</span>
+        <h3>Booking — <code>services/booking-service/</code></h3>
+        <p>Accepts applications and stores application records in its Mongo database. It validates candidate/applicant data and PDF CV reference/content, reads the internship, reserves capacity, calls the payment endpoint, persists the application, then attempts a best-effort notification. If a later step fails after capacity was reserved, it tries to release the slot as a compensating action.</p>
+        <p class="small">Application records include candidate and internship identifiers/details, applicant data, status, timestamps, quantity and the demonstration transaction result.</p>
+      </div>
+      <div class="card">
+        <span class="section-label">Payment demo</span>
+        <h3>Payment — <code>services/payment-service/</code></h3>
+        <p>Exposes a health route and a payment-processing stub. It creates a success-shaped transaction ID and returns an amount of zero; its transaction list exists only in process memory.</p>
+        <div class="callout warning"><strong>Not a payment gateway.</strong> No card processor, charge settlement, durable ledger, refund support, or real financial transaction is implemented. Application submission is not proof of a paid transaction.</div>
+      </div>
+    </div>
+    <h3>Application sequence</h3>
+    <div class="flow">
+      <div>Candidate submits<br><span class="small">Gateway → Booking</span></div><b>→</b>
+      <div>Read role &amp;<br>reserve slot</div><b>→</b>
+      <div>Call zero-value<br>payment stub</div><b>→</b>
+      <div>Save application<br>in MongoDB</div><b>→</b>
+      <div>Best-effort<br>notification</div>
+    </div>
+    <p class="small">The sequence is synchronous. The slot-release compensation covers a failure in the booking workflow after reservation, but there is no durable job queue, general retry policy, or comprehensive distributed transaction.</p>
+    <div class="page-number">SkillBridge Technical Report</div>
+  </section>
+
+  <section class="page page-break">
+    <div class="topline"><span>SkillBridge / Technical report</span><span>04 — Profile, matching &amp; coaching</span></div>
+    <div class="kicker">Candidate development services</div>
+    <h2>Profiles, skills, and practice</h2>
+    <div class="grid-2">
+      <div class="card">
+        <span class="section-label">Candidate profile</span>
+        <h3>CV — <code>services/cv-service/</code></h3>
+        <p>Stores candidate profile information and CV metadata in MongoDB. PDF files are stored privately in MongoDB GridFS. Upload validation checks the PDF payload/signature and enforces a 5 MiB file limit. A parser extracts selected text and generates suggested profile fields for the candidate to review; it is not a guaranteed or authoritative resume parser.</p>
+        <p>Profile routes support read/update, CV upload/list/download, and candidate-owned file access. When configured, a GitHub OAuth flow uses state validation and imports metadata from up to 100 recently updated public repositories. The temporary OAuth access token is not persisted; the user selects repositories and writes their own contribution details. Repository contents are not downloaded.</p>
+      </div>
+      <div class="card">
+        <span class="section-label">Fit explanation</span>
+        <h3>Matching — <code>services/matching-service/</code></h3>
+        <p>Compares a confirmed candidate skill profile with an internship’s required and preferred skills. A deterministic normalizer maps common aliases (for example JS → JavaScript), removes duplicates, then calculates a percentage from matched unique required skills. Preferred matches are reported separately.</p>
+        <p>Saved match results and roadmap data are stored in MongoDB. The service reads internships from Event and can obtain profile data from CV. If the profile is not confirmed or the listing has no required skills, the percentage is null and the explanation says why. Results are decision support, not a hiring verdict.</p>
+      </div>
+      <div class="card">
+        <span class="section-label">Learning plans</span>
+        <h3>Roadmaps — matching service</h3>
+        <p>A roadmap can be generated from missing skills for an internship or an entered target role/skill list. It generates an ordered set of three generic tasks per missing skill: learn fundamentals, practise exercises, and build a mini-project. Candidates can edit task text and move status through not started, in progress and completed; completion timestamps are maintained. Roadmaps are candidate-owned.</p>
+      </div>
+      <div class="card">
+        <span class="section-label">Assessment workflows</span>
+        <h3>Assessment — <code>services/assessment-service/</code></h3>
+        <p>Companies create assessments associated with their internships; candidates invited through the application flow can list assessments, start or resume an attempt, submit answers and receive a score. The service stores assessment definitions, questions, candidate attempts, answers, scores and statuses in MongoDB. It verifies JWTs itself and also calls Event/Booking to validate internship ownership and derive applicants.</p>
+        <p>Assessment helpers validate question/answer structures and grade supported objective answers. Attempts track states such as in progress, submitted or expired, with timing and submission rules enforced by service logic. This is an assessment product workflow, not an external proctoring or identity-verification system.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top: 10px">
+      <span class="section-label">Interview preparation</span>
+      <h3>Mock interview — assessment service</h3>
+      <p>Stores persistent practice sessions and curated role/technology-specific prompts, candidate answers, checklist feedback, practice topics, and follow-up prompts. Deterministic checklist coaching is the default. If an OpenAI-compatible provider is configured and the candidate explicitly opts in, the answer, question, target role and technology area may be sent for educational feedback. Provider use is rate-limited to five requests per candidate per minute using persisted MongoDB quota records; failures use checklist feedback. Feedback is advisory and does not predict hiring outcomes or verify candidate claims.</p>
+    </div>
+    <div class="callout success"><strong>Provenance is explicit.</strong> Skill matching is a deterministic percentage; roadmaps are generated templates; mock interview coaching identifies whether feedback came from the optional AI path or deterministic fallback. These features should not be represented as automated hiring decisions or verified expertise.</div>
+    <h3>External integration requirements</h3>
+    <ul class="two-col-list">
+      <li>GitHub OAuth requires a client ID/secret, exact callback URL and public frontend URL.</li>
+      <li>Password-reset email requires the configured email API key and verified sender.</li>
+      <li>AI-assisted feedback requires a compatible provider URL, key, model, and candidate consent.</li>
+      <li>Without these settings, optional integrations are unavailable; core deterministic behavior remains available where applicable.</li>
+    </ul>
+    <div class="page-number">SkillBridge Technical Report</div>
+  </section>
+
+  <section class="page page-break">
+    <div class="topline"><span>SkillBridge / Technical report</span><span>05 — Notifications &amp; data</span></div>
+    <div class="kicker">Persistence and aggregate reporting</div>
+    <h2>Data stores and supporting services</h2>
+    <div class="grid-2">
+      <div class="card">
+        <span class="section-label">User communications</span>
+        <h3>Notification — <code>services/notification-service/</code></h3>
+        <p>Persists in-app notification records (recipient ID, message, status, and identifiers/timestamps) to MongoDB and provides list/read-by-user style routes. In this application path, Booking calls it synchronously. A failed notification is logged and does not roll back an already saved application. The checked-in service is not an email, SMS, push, or durable queue provider.</p>
+      </div>
+      <div class="card">
+        <span class="section-label">Platform totals</span>
+        <h3>Analytics — <code>services/analytics-service/</code></h3>
+        <p>Fetches internship and application lists from Event and Booking, then calculates aggregate counts: total internships, available slots, active companies, total applications, and distinct applicants. It does not own persistent storage; dependency failures are reported as an API error. The public metrics response is aggregate rather than exposing notification messages or recipient IDs.</p>
+      </div>
+    </div>
+    <h3>Database ownership model</h3>
+    <table>
+      <thead><tr><th>Store</th><th>Logical data</th><th>Important implementation detail</th></tr></thead>
+      <tbody>
+        <tr><td>PostgreSQL</td><td>Auth users and password reset records</td><td>Auth schema initializes tables for accounts and expiring hashed reset codes. The user table is also used by the unified API path.</td></tr>
+        <tr><td>MongoDB — <code>event_db</code></td><td>Internship listings and slot availability</td><td>Owned by Event in local multi-service topology.</td></tr>
+        <tr><td>MongoDB — <code>booking_db</code></td><td>Applications and applicant details</td><td>Owned by Booking in local multi-service topology.</td></tr>
+        <tr><td>MongoDB — <code>notification_db</code></td><td>In-app notification records</td><td>Owned by Notification in local multi-service topology.</td></tr>
+        <tr><td>MongoDB — <code>cv_db</code></td><td>Candidate profiles, CV metadata/files, GitHub state and portfolio metadata</td><td>CV files use GridFS; local file storage is not a separate blob-storage service.</td></tr>
+        <tr><td>MongoDB — <code>matching_db</code></td><td>Match results and learning roadmaps</td><td>Owned by Matching in local multi-service topology.</td></tr>
+        <tr><td>MongoDB — <code>assessment_db</code></td><td>Assessments, attempts, mock-interview sessions and AI usage quota</td><td>Owned by Assessment in local multi-service topology.</td></tr>
+        <tr><td>Memory only</td><td>Payment demo transaction list</td><td>Volatile; lost on process restart and always returns a zero-amount success result.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout">
+      <strong>Isolation caveat.</strong> Compose provisions one MongoDB server and one PostgreSQL server. Separate Mongo database names represent logical ownership, not separate database clusters, credentials, or failure domains. The consolidated API uses a shared Mongo URI for its model collections rather than one deployed database per service.
+    </div>
+    <h3>Data movement in the multi-service path</h3>
+    <p>Service boundaries communicate by REST calls and shared identifiers. Booking asks Event to reserve capacity, may ask CV to validate candidate ownership of a selected resume, and records the application locally. Matching reads listing/profile data and stores its result. Assessment reads company listings and applicant/application information. Analytics reads aggregate source records from Event and Booking. There is no message broker or asynchronous event bus.</p>
+    <h3>Health, logs, and timeouts</h3>
+    <ul>
+      <li>Services expose health endpoints; most database-owning services report storage readiness. Payment and Analytics health indicate process availability rather than a full end-to-end dependency check.</li>
+      <li>Compose gates startup on database/service health checks; Gateway health aggregates downstream checks.</li>
+      <li>Gateway and selected downstream clients default to five-second outbound HTTP timeouts; Gateway health probes are shorter. A timeout is not an automatic retry.</li>
+      <li>Logs are basic stdout/stderr console output. No centralized log aggregation, distributed tracing, or downstream request-ID propagation is configured.</li>
+    </ul>
+    <div class="page-number">SkillBridge Technical Report</div>
+  </section>
+
+  <section class="page page-break">
+    <div class="topline"><span>SkillBridge / Technical report</span><span>06 — API &amp; deployment</span></div>
+    <div class="kicker">Runtime and integration boundaries</div>
+    <h2>API surface and deployment choices</h2>
+    <h3>Browser-facing route families</h3>
+    <table>
+      <thead><tr><th>API family</th><th>Purpose</th><th>Typical authorization</th></tr></thead>
+      <tbody>
+        <tr><td><code>/api/auth/*</code></td><td>Registration, login, email reset, token verification</td><td>Public account actions; token required for verification</td></tr>
+        <tr><td><code>/api/internships/*</code>, <code>/api/events/*</code></td><td>Public role catalogue and company listing creation</td><td>Listing creation requires company role</td></tr>
+        <tr><td><code>/api/company/internships</code></td><td>Company-owned listing view</td><td>Company role</td></tr>
+        <tr><td><code>/api/bookings/*</code></td><td>Create and list internship applications</td><td>Authenticated; candidate workflows use candidate identity</td></tr>
+        <tr><td><code>/api/notifications/*</code></td><td>Read in-app notifications</td><td>Authenticated</td></tr>
+        <tr><td><code>/api/profiles/*</code>, <code>/api/github/*</code></td><td>Candidate profile, CV, OAuth and public-repository portfolio</td><td>Candidate role except OAuth callback</td></tr>
+        <tr><td><code>/api/matches/*</code>, <code>/api/roadmaps/*</code></td><td>Skill match generation and learning plans</td><td>Candidate role</td></tr>
+        <tr><td><code>/api/assessments/*</code>, <code>/api/mock-interviews/*</code></td><td>Company authoring, candidate attempts, saved practice</td><td>Role-specific company/candidate rules</td></tr>
+        <tr><td><code>/api/metrics</code></td><td>Aggregate public platform counts</td><td>Public aggregate endpoint</td></tr>
+      </tbody>
+    </table>
+    <h3>Three ways the repository can run</h3>
+    <div class="grid-3">
+      <div class="card"><h4>Docker Compose</h4><p>Local development topology with separate containers for the UI, Gateway and services plus PostgreSQL/MongoDB. Source is bind-mounted; containers run dependency installation on startup. It is not a hardened production image pipeline.</p></div>
+      <div class="card"><h4>Vercel</h4><p>Static Vite frontend plus rewrite to <code>api/index.js</code>, a unified Express implementation containing multiple domain routes. It uses external persistent MongoDB and PostgreSQL settings; it is not the Gateway forwarding to deployed services.</p></div>
+      <div class="card"><h4>Render</h4><p><code>render.yaml</code> starts only <code>node api/index.js</code>. The frontend and external data stores must be supplied separately. The manifest does not deploy the Compose service fleet.</p></div>
+    </div>
+    <h3>Environment configuration areas</h3>
+    <p>Runtime configuration covers service ports and internal base URLs; PostgreSQL connection settings; per-service Mongo URIs; JWT signing secret and token expiry; CORS allowlist; GitHub OAuth app/callback/frontend origin; password-reset email API/sender; optional interview-AI endpoint/key/model; and the frontend API base URL / Vite proxy target. Secrets belong in the host environment/secret manager, never in frontend-prefixed variables or source control.</p>
+    <div class="callout warning">
+      <strong>Current trust boundary.</strong> Gateway checks incoming tokens and Assessment verifies its forwarded JWT, but most downstream services do not independently authenticate service callers. Internal identity is sometimes passed as IDs/body fields. Network privacy in Compose reduces direct exposure but is not service-to-service authentication; do not expose backend ports to untrusted clients.
+    </div>
+    <h3>Deployment and platform gaps documented in the repository</h3>
+    <ul class="two-col-list">
+      <li>No independent production image/build/deploy definition per service.</li>
+      <li>No production network policy or independent service credentials/secrets shown.</li>
+      <li>No message broker, durable retry pipeline, or general idempotency scheme.</li>
+      <li>No centralized telemetry, distributed traces, or downstream correlation ID.</li>
+      <li>Auth and upload routes have no application-level rate limiter; edge/WAF protection is advised.</li>
+      <li>Compose defaults, including JWT and PostgreSQL credentials, are development-only; local Mongo has no auth.</li>
+      <li>Vercel/Render configs are repository setup, not evidence of live deployment verification.</li>
+      <li>Browser localStorage holds the JWT; XSS defenses and secure transport are important.</li>
+    </ul>
+    <div class="page-number">SkillBridge Technical Report</div>
+  </section>
+
+  <section class="page page-break">
+    <div class="topline"><span>SkillBridge / Technical report</span><span>07 — Feature walkthroughs</span></div>
+    <div class="kicker">How the features work together</div>
+    <h2>End-to-end user journeys</h2>
+    <h3>Candidate: discover and apply</h3>
+    <ol>
+      <li>The browser loads the internship catalogue from the public Event route and filters data client-side by search, category, work mode and applicant eligibility.</li>
+      <li>The candidate signs in; the UI stores the JWT and periodically verifies it through Auth. The application form loads the chosen role.</li>
+      <li>A CV can be uploaded to the profile service as a PDF (up to 5 MiB) or an existing owned CV can be selected. Applicant details and a cover letter are collected.</li>
+      <li>Booking validates submission fields and resume ownership, reads the role, reserves available capacity, calls the zero-amount payment stub, and writes the application to MongoDB.</li>
+      <li>Booking asks Notification to persist an in-app message. If notification storage/call fails after application persistence, the application remains successful and the failure is logged.</li>
+    </ol>
+    <h3>Candidate: build a profile and improve fit</h3>
+    <ol>
+      <li>The candidate edits their profile, skills and resume on Career Profile; extracted CV data is presented as suggestions for review.</li>
+      <li>Optional GitHub connection exchanges an OAuth code using a one-time state value, fetches public repository metadata, and allows explicit selection plus candidate-authored contribution notes.</li>
+      <li>Matching normalizes confirmed skills and compares them with required internship skills. It explains the result and separates preferred skills; it does not rank hiring suitability.</li>
+      <li>The candidate creates a learning roadmap from missing skills or a target role. Generated starter tasks can be edited and marked in progress/completed.</li>
+    </ol>
+    <h3>Company: publish and assess</h3>
+    <ol>
+      <li>A company account posts an internship with role details, required/preferred skills, location/mode, duration, stipend and slot availability.</li>
+      <li>The company chooses one of its internships and defines an assessment, questions and time/deadline settings.</li>
+      <li>The assessment service resolves eligible candidates from application data, exposes their invitations, then persists attempts and score outcomes in its own Mongo database.</li>
+    </ol>
+    <h3>Candidate: practise an interview</h3>
+    <ol>
+      <li>The candidate chooses a role/technology area and starts a saved practice session.</li>
+      <li>Curated questions guide answers; checklist feedback, concept coverage, practice topics and follow-ups are recorded.</li>
+      <li>AI feedback is a separate optional path requiring configured credentials and explicit consent. Deterministic fallback remains available; feedback is educational only.</li>
+    </ol>
+    <div class="callout"><strong>Service design characteristic:</strong> these journeys mostly compose synchronous HTTP requests. Booking has one explicit compensating slot-release path, but the system is not a fully event-driven architecture and does not provide blanket retry/replay guarantees.</div>
+    <div class="page-number">SkillBridge Technical Report</div>
+  </section>
+
+  <section class="page page-break">
+    <div class="topline"><span>SkillBridge / Technical report</span><span>08 — Verification &amp; conclusion</span></div>
+    <div class="kicker">Quality and operational readiness</div>
+    <h2>What is tested—and what remains to verify</h2>
+    <p>The repository contains backend unit tests and frontend component tests. Test presence demonstrates local code-level coverage for selected behaviors, not successful deployment, live third-party credentials, or production operations.</p>
+    <table>
+      <thead><tr><th>Test area</th><th>Coverage themes visible in repository</th><th>Runner</th></tr></thead>
+      <tbody>
+        <tr><td>Backend unit tests</td><td>Gateway routes, authentication/JWT, CORS, events, bookings, notifications, payments, CV, matching/roadmaps, assessments, mock interviews, analytics, GitHub OAuth, and API readiness</td><td>Jest, <code>tests/unit/</code></td></tr>
+        <tr><td>Frontend component tests</td><td>Auth context, navigation, application form, candidate assessment/dashboard, GitHub profile workflow, and mock interview</td><td>Vitest + Testing Library, <code>frontend/src/__tests__/</code></td></tr>
+        <tr><td>Build</td><td>Production compilation and asset bundling</td><td>Vite build</td></tr>
+      </tbody>
+    </table>
+    <div class="card">
+      <h3>Suggested local checks</h3>
+      <p><code>npm test -- --runInBand</code></p>
+      <p><code>npm run test --prefix frontend -- --run</code></p>
+      <p><code>npm run build --prefix frontend</code></p>
+      <p class="small">Integration checks involving Compose additionally require Docker, reachable MongoDB/PostgreSQL, correctly populated environment variables and service health. Hosted deployment checks require the actual platform and external services.</p>
+    </div>
+    <h3>Operational readiness checklist</h3>
+    <ul class="two-col-list">
+      <li>Use strong, rotated JWT and database credentials; keep secrets in host-managed secret storage.</li>
+      <li>Require TLS and trusted CORS origins; do not expose internal service ports.</li>
+      <li>Add edge rate limiting, especially for authentication and file uploads.</li>
+      <li>Choose the intended deployment model: consolidated API or separately deployed services.</li>
+      <li>For production microservices, define per-service builds, identity, network rules and release/health strategy.</li>
+      <li>Replace the payment stub before any real financial workflow; validate via a payment provider.</li>
+      <li>Consider durable asynchronous notification delivery, retries and idempotency where business-critical.</li>
+      <li>Set up structured logs, request correlation, metrics and alerting beyond liveness endpoints.</li>
+      <li>Validate backups, recovery, database connection limits, migrations and data-retention requirements.</li>
+      <li>Review privacy and retention for CV content, applicant details, GitHub metadata and AI-submitted answers.</li>
+    </ul>
+    <h3>Conclusion</h3>
+    <p class="lead">SkillBridge is a broad, modular career platform prototype with a substantial candidate/company feature set, a React/Vite user experience, service-oriented Express backend code, PostgreSQL-backed identity, and MongoDB-backed domain data. Its strongest architectural distinction is between the local multi-service topology and the consolidated hosted API entry. Core application, profile, matching, assessment and practice workflows are represented in code; payment processing remains a deliberate zero-value stub, several integrations are optional/configuration-dependent, and production readiness must be assessed separately from local tests and health checks.</p>
+    <div class="callout success"><strong>Scope of this report:</strong> generated from the repository’s source and checked-in architecture/walkthrough documentation. It does not claim that external accounts are configured, databases are reachable, the application is deployed, or every feature has been exercised against a live environment.</div>
+    <p class="small" style="margin-top: 20px"><strong>Key reference files:</strong> <code>README.md</code>, <code>docs/ARCHITECTURE.md</code>, <code>docs/WALKTHROUGH.md</code>, <code>frontend/src/App.jsx</code>, <code>api-gateway/index.js</code>, <code>services/</code>, <code>infrastructure/docker-compose.yml</code>, <code>vercel.json</code>, <code>render.yaml</code>.</p>
+    <div class="page-number">SkillBridge Technical Report</div>
+  </section>
+</body>
+</html>
